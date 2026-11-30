@@ -290,6 +290,7 @@ study:['Videoaula','Material de estudo','Outro'],yesno:['Sim','Não'],payment:['
 configs['🔮 Jogo de tarô cigano e Búzios']=[['nome','Nome do consulente'],['data','Data','date'],['taroCigano','Jogo de tarô cigano — Sim ou Não','yesno'],['buzios','Jogo de Búzios — Sim ou Não','yesno'],['observacoes','Observações','textarea']];
 configs['🤲 Doações']=[['nome','Nome'],['nomeDoacao','Nome da doação'],['mes','Mês','month'],['valorDoado','Valor doado (R$)','debtmoney']];
 const sections=Object.keys(configs).filter(s=>s!=='📋 Inadimplências');const financeTab=sections.indexOf('💰 Financeiro');sections.splice(financeTab>=0?financeTab+1:1,0,'📋 Inadimplências');
+const weeklyAxeTabIndex=sections.indexOf('📅 Axés da semana');if(weeklyAxeTabIndex>=0){const weeklyAxeTab=sections.splice(weeklyAxeTabIndex,1)[0];sections.splice(sections.indexOf('🌿 Axés')+1,0,weeklyAxeTab);}
 const gameTabIndex=sections.indexOf('🔮 Jogo de tarô cigano e Búzios');
 if(gameTabIndex>=0)sections.push(...sections.splice(gameTabIndex,1));
 sections.push(...sections.splice(sections.indexOf('🤲 Doações'),1));
