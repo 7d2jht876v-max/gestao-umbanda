@@ -960,10 +960,12 @@ $('f_medium').required=true;
 const note=document.createElement('p');note.className='muted';note.textContent='Cada médium pode ter vários axés, inclusive com nomes repetidos. Todos serão mantidos e publicados somente para o médium selecionado. Axés antigos sem médium devem ser editados antes de publicar.';$('entry').before(note);
 const listCard=[...$('view').querySelectorAll('.card')].find(card=>card.querySelector('h2')?.textContent.startsWith('Cadastros ('));
 const panel=document.createElement('div');panel.className='card';
-const names=[...new Set([...(data['👥 Médiuns']||[]).map(m=>m.nome),...(data[current]||[]).map(r=>r.medium)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
-panel.innerHTML='<h2>Filtrar axés por médium</h2><label for="axe-medium-filter">Médium</label><select id="axe-medium-filter"><option value="">Todos os médiuns</option><option value="__unassigned">Sem médium definido</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')+'</select><p id="axe-filter-status" role="status" class="muted"></p>';
+const weekly=current==='📅 Axés da semana';
+const filterKey=weekly?'titulo':'medium';
+const names=[...new Set((weekly?(data[current]||[]).map(r=>r.titulo):[...(data['👥 Médiuns']||[]).map(m=>m.nome),...(data[current]||[]).map(r=>r.medium)]).map(n=>String(n||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+panel.innerHTML='<h2>'+(weekly?'Filtrar por nome do axé':'Filtrar axés por médium')+'</h2><label for="axe-medium-filter">'+(weekly?'Nome do axé':'Médium')+'</label><select id="axe-medium-filter"><option value="">'+(weekly?'Todos os axés':'Todos os médiuns')+'</option><option value="__unassigned">'+(weekly?'Sem nome definido':'Sem médium definido')+'</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('')+'</select><p id="axe-filter-status" role="status" class="muted"></p>';
 listCard.before(panel);
-const apply=()=>{const selected=$('axe-medium-filter').value;let count=0;const rows=data[current]||[];listCard.querySelectorAll('tbody tr').forEach((tr,i)=>{const name=String(rows[i]?.medium||'').trim();tr.hidden=selected==='__unassigned'?!!name:!!selected&&name.toLocaleLowerCase('pt-BR')!==selected.trim().toLocaleLowerCase('pt-BR');if(!tr.hidden)count++;});$('axe-filter-status').textContent=count+' axé(s) encontrado(s).';};
+const apply=()=>{const selected=$('axe-medium-filter').value;let count=0;const rows=data[current]||[];listCard.querySelectorAll('tbody tr').forEach((tr,i)=>{const name=String(rows[i]?.[filterKey]||'').trim();tr.hidden=selected==='__unassigned'?!!name:!!selected&&name.toLocaleLowerCase('pt-BR')!==selected.trim().toLocaleLowerCase('pt-BR');if(!tr.hidden)count++;});$('axe-filter-status').textContent=count+' axé(s) encontrado(s).';};
 $('axe-medium-filter').onchange=apply;apply();
 }
 
