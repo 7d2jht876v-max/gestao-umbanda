@@ -29,6 +29,7 @@ td,th{vertical-align:top}
 td button{margin:2px}
 #export{background:#285d50}
 .backup-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 16px}
+html:not(.gestao-dashboard-home) .backup-tools,html:not(.gestao-dashboard-home) #cloud-admin-bottom,html[data-gestao-read-only] .backup-tools,html[data-gestao-read-only] #cloud-admin-bottom{display:none!important}
 .backup-tools label{margin:0;font-size:13px}
 .backup-tools input{max-width:250px;font-size:13px}
 @media(min-width:850px){#entry{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}#entry .actions{grid-column:1/-1}nav{flex-wrap:wrap}}
@@ -810,6 +811,7 @@ if(!skipDraftCapture)captureProtectedDraft();skipDraftCapture=false;
 window.GESTAO_UNSAVED_FORM=false;
 const home=current===sections[0];
 const nav=$('nav');nav.classList.toggle('dashboard-home',home);
+document.documentElement.classList.toggle('gestao-dashboard-home',home);
 const available=sections.filter(s=>s!==sections[0]&&s!=='🗓️ Mensalidades'&&s!=='🎥 Videoaulas');
 const groups=[
 ['Administração',/Médiuns|cadastro de médiuns|Financeiro|Inadimplências|Doações|Negócios|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas/],
