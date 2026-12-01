@@ -1578,10 +1578,10 @@ camarinhasResumo:(()=>{const statusKey=localKey+'_financeiro_extra_status_v1',pa
 inadimplencias:arr('📋 Inadimplências').filter(row=>!!name&&norm(row.nome)===name).map(row=>pick(row,['mensalidade','loja','camarinha','sessaoExu','sessaoEspecial'])),
 agenda:arr('📆 Agenda diária').filter(own).map(r=>pick(r,['data','hora','rotina','realizada','observacoes'])),
 etica:shared('📜 Código de ética do templo',['texto']),
-historia:shared('📖 História do templo',['titulo','texto']),
-umbanda:shared('📖 O que é a Umbanda?',['titulo','texto']),
-filosofia:shared('📖 Templo Xangô Filosofia',['titulo','texto']),
-elementosOrixas:shared('📖 Elementos e sítios vibratórios dos orixás',['titulo','texto']),
+historia:[],
+umbanda:[],
+filosofia:[],
+elementosOrixas:[],
 comunicados:shared('📢 Comunicados',['data','titulo','mensagem','anexos']),
 estudos:shared('🎓 Estudos',['tipo','titulo','link','anexos']),
 videoaulas:shared('🎥 Videoaulas',['titulo','link','descricao']),
@@ -1768,10 +1768,10 @@ target.append(card);
 return target;
 }
 recordsPanel('etica','📜 Código de ética',[['texto','Código de ética']]);
-recordsPanel('historia','📖 História do templo',[['titulo','Título'],['texto','História do templo']]);
-recordsPanel('umbanda','📖 O que é a Umbanda?',[['titulo','Título'],['texto','Conteúdo']]);
-recordsPanel('filosofia','📖 Templo Xangô Filosofia',[['titulo','Título'],['texto','Conteúdo']]);
-recordsPanel('elementosOrixas','📖 Elementos e sítios vibratórios dos orixás',[['titulo','Título'],['texto','Conteúdo']]);
+
+
+
+
 const agendaPanel=panel('📆 Minha agenda diária');
 const agendaNote=document.createElement('p');agendaNote.textContent=localNotebookSync?'Edite suas atividades e clique em Salvar agenda. Suas alterações ficam salvas na sua conta do notebook.':'Edite suas atividades e clique em Salvar agenda. Aguarde a confirmação da gravação.';agendaPanel.append(agendaNote);
 const agendaFeedback=document.createElement('p');agendaFeedback.setAttribute('role','status');agendaPanel.append(agendaFeedback);
