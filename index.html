@@ -250,7 +250,7 @@ const configs={
 '👥 Médiuns':[['nome','Nome'],['email','E-mail de acesso do médium','email'],['profissao','Profissão'],['telefone','Fone','tel'],['endereco','Endereço'],['cidade','Cidade'],['estado','Estado'],['cabeca','Orixá de cabeça'],['corpo','Orixá de corpo'],['cura','Doutor(a) da cura'],['guardiao','Nome do guardião'],['pretosVelhos','Pretos velhos — entidade'],['marinheiros','Marinheiros — entidade'],['caboclos','Caboclos — entidade'],['ogum','Ogum — entidade'],['boiadeiros','Boiadeiros — entidade'],['eres','Erês — entidade'],['ciganos','Ciganos — entidade'],['entrada','Entrada no templo','date'],['padrinhos','Padrinhos'],['dataBatizado','Data de batizado','date'],['nomeIniciatico','Nome iniciático'],['segurancaAno','Segurança do ano','yesno'],['sessaoAncestrais','Sessão ancestrais','yesno'],['orixaIniciado1','Elegbará — iniciado?','yesno'],['orixaIniciado2','Ogum — iniciado?','yesno'],['orixaIniciado3','Iansã — iniciado?','yesno'],['orixaIniciado4','Xangô — iniciado?','yesno'],['orixaIniciado5','Obaluaê — iniciado?','yesno'],['orixaIniciado6','Oxóssi — iniciado?','yesno'],['orixaIniciado7','Nanã — iniciado?','yesno'],['orixaIniciado8','Obá — iniciado?','yesno'],['orixaIniciado9','Ewá — iniciado?','yesno'],['orixaIniciado10','Oxum — iniciado?','yesno'],['orixaIniciado11','Yemanjá — iniciado?','yesno'],['orixaIniciado12','Oxumaré — iniciado?','yesno'],['orixaIniciado13','Logun Edé — iniciado?','yesno'],['orixaIniciado14','Oxalá — iniciado?','yesno'],['orixaIniciado15','Ossaim — iniciado?','yesno'],['funcao','Função / observações'],],
 '📎 Formulário de cadastro de médiuns':[['nome','Nome do médium']],
 '📜 Código de ética do templo':[['texto','Código de ética','textarea']],
-'📖 História do templo':[['texto','História do templo','textarea']],
+'📖 História do templo':[['titulo','Título da história'],['texto','História do templo','textarea']],
 '📆 Agenda diária':[['data','Data da rotina','date'],['hora','Horário','time'],['rotina','Nome da função'],['medium','Médium responsável','medium'],['realizada','Realizada? Sim ou Não','yesno'],['observacoes','Observações']],
 '📅 Sessões':[['data','Data','date'],['tipo','Tipo de sessão','session'],['hora','Horário','time'],['observacoes','Observações'],['responsavel','Médium responsável','medium']],
 '🧹 Tarefas':[['data','Data','date'],['medium','Médium responsável','medium'],['tarefa','Atividade','task'],['status','Situação','status']],
@@ -896,10 +896,17 @@ $('ethics-form').onsubmit=e=>{e.preventDefault();const texto=$('ethics-text').va
 return;
 }
 if(current==='📖 História do templo'){
-const item=(data[current]||[])[0]||{};
-$('view').innerHTML='<div class="card"><h2>📖 História do templo</h2><p class="muted">Escreva ou cole aqui a história do templo. O texto ficará disponível para consulta nesta seção.</p><form id="history-form"><label for="history-text">História do templo</label><textarea id="history-text" style="width:100%;min-height:55dvh;box-sizing:border-box;font-size:17px;line-height:1.6;padding:16px" placeholder="Digite a história do templo..."></textarea><div class="actions"><button type="submit">Salvar história do templo</button></div><p id="history-feedback" role="status"></p></form></div>';
-$('history-text').value=item.texto||'';
-$('history-form').onsubmit=e=>{e.preventDefault();const texto=$('history-text').value;data[current]=[{id:item.id||'historia-do-templo',texto}];try{save();$('history-feedback').textContent='História do templo salva neste aparelho.';}catch(err){$('history-feedback').textContent='Não foi possível salvar: '+err.message;}};
+const tab=current;
+const entries=()=>Array.isArray(data[tab])?data[tab]:[];
+let selected=entries()[0]?.id||null;
+$('view').innerHTML='<div class="card"><h2>📖 História do templo</h2><form id="history-form"><label for="history-title">Título da história</label><input id="history-title" type="text"><label for="history-text">História do templo</label><textarea id="history-text" style="width:100%;min-height:55dvh;box-sizing:border-box;font-size:17px;line-height:1.6;padding:16px" placeholder="Digite a história do templo..."></textarea><div class="actions"><button type="submit">Salvar história do templo</button></div><p id="history-feedback" role="status"></p></form><div class="actions"><button id="history-add" type="button">+ Adicionar história</button></div><h3>Histórias cadastradas</h3><div id="history-list"></div></div>';
+const title=$('history-title'), body=$('history-text'), feedback=$('history-feedback');
+function choose(row){selected=row?.id||null;title.value=row?.titulo||'';body.value=row?.texto||'';feedback.textContent='';}
+function canSwitch(){const old=entries().find(x=>x.id===selected);return (title.value===(old?.titulo||'')&&body.value===(old?.texto||''))||confirm('Descartar alterações não salvas?');}
+function list(){const el=$('history-list');el.replaceChildren();if(!entries().length)el.textContent='Nenhuma história cadastrada.';entries().forEach((row,i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=row.titulo||('História '+(i+1));btn.style.margin='4px';btn.onclick=()=>{if(canSwitch())choose(row);};el.append(btn);});}
+choose(entries()[0]);list();
+$('history-add').onclick=()=>{if(canSwitch()){choose(null);title.focus();}};
+$('history-form').onsubmit=e=>{e.preventDefault();const texto=body.value,titulo=title.value.trim();if(!texto.trim()){feedback.textContent='Digite a história antes de salvar.';return;}const old=entries(),id=selected||('historia-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)));const row={id,titulo,texto};data[tab]=old.some(x=>x.id===id)?old.map(x=>x.id===id?{...x,...row}:x):[...old,row];try{save();selected=id;title.value=titulo;list();feedback.textContent='História salva neste aparelho.';}catch(err){data[tab]=old;feedback.textContent='Não foi possível salvar: '+err.message;}};
 return;
 }
 const fields=configs[current];if(current==='👥 Médiuns')monthlyDraft={};if(!fields){
@@ -1526,7 +1533,7 @@ camarinhasResumo:(()=>{const statusKey=localKey+'_financeiro_extra_status_v1',pa
 inadimplencias:arr('📋 Inadimplências').filter(row=>!!name&&norm(row.nome)===name).map(row=>pick(row,['mensalidade','loja','camarinha','sessaoExu','sessaoEspecial'])),
 agenda:arr('📆 Agenda diária').filter(own).map(r=>pick(r,['data','hora','rotina','realizada','observacoes'])),
 etica:shared('📜 Código de ética do templo',['texto']),
-historia:shared('📖 História do templo',['texto']),
+historia:shared('📖 História do templo',['titulo','texto']),
 comunicados:shared('📢 Comunicados',['data','titulo','mensagem','anexos']),
 estudos:shared('🎓 Estudos',['tipo','titulo','link','anexos']),
 videoaulas:shared('🎥 Videoaulas',['titulo','link','descricao']),
@@ -1713,7 +1720,7 @@ target.append(card);
 return target;
 }
 recordsPanel('etica','📜 Código de ética',[['texto','Código de ética']]);
-recordsPanel('historia','📖 História do templo',[['texto','História do templo']]);
+recordsPanel('historia','📖 História do templo',[['titulo','Título'],['texto','História do templo']]);
 const agendaPanel=panel('📆 Minha agenda diária');
 const agendaNote=document.createElement('p');agendaNote.textContent=localNotebookSync?'Edite suas atividades e clique em Salvar agenda. Suas alterações ficam salvas na sua conta do notebook.':'Edite suas atividades e clique em Salvar agenda. Aguarde a confirmação da gravação.';agendaPanel.append(agendaNote);
 const agendaFeedback=document.createElement('p');agendaFeedback.setAttribute('role','status');agendaPanel.append(agendaFeedback);
