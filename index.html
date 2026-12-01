@@ -256,6 +256,7 @@ const configs={
 '📖 Elementos e sítios vibratórios dos orixás':[['titulo','Título'],['texto','Conteúdo','textarea']],
 '📖 Chamada dos orixás':[['titulo','Título'],['texto','Conteúdo','textarea']],
 '🌿 Ervas dos Orixás':[['titulo','Título'],['texto','Conteúdo','textarea']],
+'🕯️ Cor das velas e seu significado':[['titulo','Título'],['texto','Conteúdo','textarea']],
 '📆 Agenda diária':[['data','Data da rotina','date'],['hora','Horário','time'],['rotina','Nome da função'],['medium','Médium responsável','medium'],['realizada','Realizada? Sim ou Não','yesno'],['observacoes','Observações']],
 '📅 Sessões':[['data','Data','date'],['tipo','Tipo de sessão','session'],['hora','Horário','time'],['observacoes','Observações'],['responsavel','Médium responsável','medium']],
 '🧹 Tarefas':[['data','Data','date'],['medium','Médium responsável','medium'],['tarefa','Atividade','task'],['status','Situação','status']],
@@ -984,6 +985,20 @@ $('history-add').onclick=()=>{if(canSwitch()){choose(null);title.focus();}};
 $('history-form').onsubmit=e=>{e.preventDefault();const texto=body.value,titulo=title.value.trim();if(!texto.trim()){feedback.textContent='Digite o conteúdo antes de salvar.';return;}const old=entries(),id=selected||('ervas-orixas-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)));const row={id,titulo,texto,herbAccess:access.value,herbMembers:access.value==='selected'?chosen():[]};data[tab]=old.some(x=>x.id===id)?old.map(x=>x.id===id?{...x,...row}:x):[...old,row];try{save();selected=id;title.value=titulo;list();feedback.textContent='Conteúdo salvo. Publique os dados individuais dos médiuns para atualizar os acessos.';}catch(err){data[tab]=old;feedback.textContent='Não foi possível salvar: '+err.message;}};
 return;
 }
+if(current==='🕯️ Cor das velas e seu significado'){
+const tab=current;
+const entries=()=>Array.isArray(data[tab])?data[tab]:[];
+let selected=entries()[0]?.id||null;
+$('view').innerHTML='<div class="card"><h2>🕯️ Cor das velas e seu significado</h2><form id="history-form"><label for="history-title">Título</label><input id="history-title" type="text"><label for="history-text">Conteúdo</label><textarea id="history-text" style="width:100%;min-height:55dvh;box-sizing:border-box;font-size:17px;line-height:1.6;padding:16px" placeholder="Digite o conteúdo..."></textarea><label for="herb-access">Liberar acesso por médium</label><select id="herb-access"><option value="admin">Somente administrador</option><option value="selected">Médiuns selecionados</option><option value="all">Todos os médiuns</option></select><div id="herb-members"></div><div class="actions"><button type="submit">Salvar conteúdo</button></div><p id="history-feedback" role="status"></p></form><div class="actions"><button id="history-add" type="button">+ Adicionar conteúdo</button></div><h3>Conteúdos cadastrados</h3><div id="history-list"></div></div>';
+const title=$('history-title'), body=$('history-text'), feedback=$('history-feedback');
+const access=$('herb-access'), members=$('herb-members'); const meds=(data['👥 Médiuns']||[]).filter(m=>m.id!=null); for(const m of meds){const label=document.createElement('label'), cb=document.createElement('input');cb.type='checkbox';cb.value=String(m.id);label.append(cb,document.createTextNode(' '+(m.nome||'')));members.append(label);} const checks=()=>Array.from(members.querySelectorAll('input'));const chosen=()=>checks().filter(x=>x.checked).map(x=>x.value);access.onchange=()=>{members.hidden=access.value!=='selected';};function choose(row){access.value=['all','selected'].includes(row?.herbAccess)?row.herbAccess:'admin';checks().forEach(x=>x.checked=(row?.herbMembers||[]).includes(x.value));access.onchange();selected=row?.id||null;title.value=row?.titulo||'';body.value=row?.texto||'';feedback.textContent='';}
+function canSwitch(){const old=entries().find(x=>x.id===selected);return (title.value===(old?.titulo||'')&&body.value===(old?.texto||'')&&access.value===(old?.herbAccess||'admin')&&JSON.stringify(chosen().sort())===JSON.stringify([...(old?.herbMembers||[])].sort()))||confirm('Descartar alterações não salvas?');}
+function list(){const el=$('history-list');el.replaceChildren();if(!entries().length)el.textContent='Nenhum conteúdo cadastrado.';entries().forEach((row,i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=row.titulo||('Conteúdo '+(i+1));btn.style.margin='4px';btn.onclick=()=>{if(canSwitch())choose(row);};el.append(btn);});}
+choose(entries()[0]);list();
+$('history-add').onclick=()=>{if(canSwitch()){choose(null);title.focus();}};
+$('history-form').onsubmit=e=>{e.preventDefault();const texto=body.value,titulo=title.value.trim();if(!texto.trim()){feedback.textContent='Digite o conteúdo antes de salvar.';return;}const old=entries(),id=selected||('cores-velas-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)));const row={id,titulo,texto,herbAccess:access.value,herbMembers:access.value==='selected'?chosen():[]};data[tab]=old.some(x=>x.id===id)?old.map(x=>x.id===id?{...x,...row}:x):[...old,row];try{save();selected=id;title.value=titulo;list();feedback.textContent='Conteúdo salvo. Publique os dados individuais dos médiuns para atualizar os acessos.';}catch(err){data[tab]=old;feedback.textContent='Não foi possível salvar: '+err.message;}};
+return;
+}
 const fields=configs[current];if(current==='👥 Médiuns')monthlyDraft={};if(!fields){
 $('view').innerHTML=dashboard();const refreshDashboardSums=async()=>{
 const buttons=[$('dashboard-refresh'),$('finance-sums-refresh')].filter(Boolean);
@@ -1613,6 +1628,7 @@ umbanda:[],
 filosofia:[],
 elementosOrixas:[],
 ervasOrixas:arr('🌿 Ervas dos Orixás').filter(r=>r.herbAccess==='all'||(r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id)))).map(r=>pick(r,['titulo','texto'])),
+coresVelas:arr('🕯️ Cor das velas e seu significado').filter(r=>r.herbAccess==='all'||(r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id)))).map(r=>pick(r,['titulo','texto'])),
 comunicados:shared('📢 Comunicados',['data','titulo','mensagem','anexos']),
 estudos:shared('🎓 Estudos',['tipo','titulo','link','anexos']),
 videoaulas:shared('🎥 Videoaulas',['titulo','link','descricao']),
@@ -1891,6 +1907,7 @@ const p=document.createElement('p');p.textContent=traitRows.map(row=>row['caract
 }
 recordsPanel('pontosGuardioes','🛡️ Pontos riscados dos meus guardiões',[['guardiao','Guardião'],['imagem','Ponto riscado','image'],['significado','Significado do ponto']]);
 recordsPanel('ervasOrixas','🌿 Ervas dos Orixás',[['titulo','Título'],['texto','Conteúdo']]);
+recordsPanel('coresVelas','🕯️ Cor das velas e seu significado',[['titulo','Título'],['texto','Conteúdo']]);
 recordsPanel('pontosOrixas','🌿 Pontos riscados dos meus orixás',[['orixa','Orixá'],['imagem','Ponto riscado','image'],['significado','Significado do ponto']]);
 const datesPanel=panel('📅 Datas comemorativas');
 const inaugurationBanner=document.createElement('div');inaugurationBanner.className='temple-inauguration';inaugurationBanner.textContent='Inauguração do Templo Xangô — 13/06/2025';datesPanel.insertBefore(inaugurationBanner,datesPanel.children[1]||null);
