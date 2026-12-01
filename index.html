@@ -251,6 +251,7 @@ const configs={
 '📎 Formulário de cadastro de médiuns':[['nome','Nome do médium']],
 '📜 Código de ética do templo':[['texto','Código de ética','textarea']],
 '📖 História do templo':[['titulo','Título da história'],['texto','História do templo','textarea']],
+'📖 O que é a Umbanda?':[['titulo','Título'],['texto','Conteúdo','textarea']],
 '📆 Agenda diária':[['data','Data da rotina','date'],['hora','Horário','time'],['rotina','Nome da função'],['medium','Médium responsável','medium'],['realizada','Realizada? Sim ou Não','yesno'],['observacoes','Observações']],
 '📅 Sessões':[['data','Data','date'],['tipo','Tipo de sessão','session'],['hora','Horário','time'],['observacoes','Observações'],['responsavel','Médium responsável','medium']],
 '🧹 Tarefas':[['data','Data','date'],['medium','Médium responsável','medium'],['tarefa','Atividade','task'],['status','Situação','status']],
@@ -909,6 +910,20 @@ $('history-add').onclick=()=>{if(canSwitch()){choose(null);title.focus();}};
 $('history-form').onsubmit=e=>{e.preventDefault();const texto=body.value,titulo=title.value.trim();if(!texto.trim()){feedback.textContent='Digite a história antes de salvar.';return;}const old=entries(),id=selected||('historia-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)));const row={id,titulo,texto};data[tab]=old.some(x=>x.id===id)?old.map(x=>x.id===id?{...x,...row}:x):[...old,row];try{save();selected=id;title.value=titulo;list();feedback.textContent='História salva neste aparelho.';}catch(err){data[tab]=old;feedback.textContent='Não foi possível salvar: '+err.message;}};
 return;
 }
+if(current==='📖 O que é a Umbanda?'){
+const tab=current;
+const entries=()=>Array.isArray(data[tab])?data[tab]:[];
+let selected=entries()[0]?.id||null;
+$('view').innerHTML='<div class="card"><h2>📖 O que é a Umbanda?</h2><form id="history-form"><label for="history-title">Título</label><input id="history-title" type="text"><label for="history-text">Conteúdo</label><textarea id="history-text" style="width:100%;min-height:55dvh;box-sizing:border-box;font-size:17px;line-height:1.6;padding:16px" placeholder="Digite o conteúdo..."></textarea><div class="actions"><button type="submit">Salvar conteúdo</button></div><p id="history-feedback" role="status"></p></form><div class="actions"><button id="history-add" type="button">+ Adicionar conteúdo</button></div><h3>Conteúdos cadastrados</h3><div id="history-list"></div></div>';
+const title=$('history-title'), body=$('history-text'), feedback=$('history-feedback');
+function choose(row){selected=row?.id||null;title.value=row?.titulo||'';body.value=row?.texto||'';feedback.textContent='';}
+function canSwitch(){const old=entries().find(x=>x.id===selected);return (title.value===(old?.titulo||'')&&body.value===(old?.texto||''))||confirm('Descartar alterações não salvas?');}
+function list(){const el=$('history-list');el.replaceChildren();if(!entries().length)el.textContent='Nenhum conteúdo cadastrado.';entries().forEach((row,i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=row.titulo||('Conteúdo '+(i+1));btn.style.margin='4px';btn.onclick=()=>{if(canSwitch())choose(row);};el.append(btn);});}
+choose(entries()[0]);list();
+$('history-add').onclick=()=>{if(canSwitch()){choose(null);title.focus();}};
+$('history-form').onsubmit=e=>{e.preventDefault();const texto=body.value,titulo=title.value.trim();if(!texto.trim()){feedback.textContent='Digite o conteúdo antes de salvar.';return;}const old=entries(),id=selected||('umbanda-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)));const row={id,titulo,texto};data[tab]=old.some(x=>x.id===id)?old.map(x=>x.id===id?{...x,...row}:x):[...old,row];try{save();selected=id;title.value=titulo;list();feedback.textContent='Conteúdo salvo neste aparelho.';}catch(err){data[tab]=old;feedback.textContent='Não foi possível salvar: '+err.message;}};
+return;
+}
 const fields=configs[current];if(current==='👥 Médiuns')monthlyDraft={};if(!fields){
 $('view').innerHTML=dashboard();const refreshDashboardSums=async()=>{
 const buttons=[$('dashboard-refresh'),$('finance-sums-refresh')].filter(Boolean);
@@ -1534,6 +1549,7 @@ inadimplencias:arr('📋 Inadimplências').filter(row=>!!name&&norm(row.nome)===
 agenda:arr('📆 Agenda diária').filter(own).map(r=>pick(r,['data','hora','rotina','realizada','observacoes'])),
 etica:shared('📜 Código de ética do templo',['texto']),
 historia:shared('📖 História do templo',['titulo','texto']),
+umbanda:shared('📖 O que é a Umbanda?',['titulo','texto']),
 comunicados:shared('📢 Comunicados',['data','titulo','mensagem','anexos']),
 estudos:shared('🎓 Estudos',['tipo','titulo','link','anexos']),
 videoaulas:shared('🎥 Videoaulas',['titulo','link','descricao']),
@@ -1721,6 +1737,7 @@ return target;
 }
 recordsPanel('etica','📜 Código de ética',[['texto','Código de ética']]);
 recordsPanel('historia','📖 História do templo',[['titulo','Título'],['texto','História do templo']]);
+recordsPanel('umbanda','📖 O que é a Umbanda?',[['titulo','Título'],['texto','Conteúdo']]);
 const agendaPanel=panel('📆 Minha agenda diária');
 const agendaNote=document.createElement('p');agendaNote.textContent=localNotebookSync?'Edite suas atividades e clique em Salvar agenda. Suas alterações ficam salvas na sua conta do notebook.':'Edite suas atividades e clique em Salvar agenda. Aguarde a confirmação da gravação.';agendaPanel.append(agendaNote);
 const agendaFeedback=document.createElement('p');agendaFeedback.setAttribute('role','status');agendaPanel.append(agendaFeedback);
