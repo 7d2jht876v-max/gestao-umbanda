@@ -274,6 +274,8 @@ const configs={
 '📜 Código de ética do templo':[['texto','Código de ética','textarea']],
 '📖 História do templo':[['titulo','Título da história'],['texto','História do templo','textarea']],
 '❓ Perguntas e respostas':[['titulo','Título'],['texto','Perguntas e respostas','textarea']],
+'📝 Anexar texto':[['titulo','Título'],['texto','Texto','textarea']],
+'📎 Anexar foto ou arquivo':[['titulo','Título']],
 '📖 O que é a Umbanda?':[['titulo','Título'],['texto','Conteúdo','textarea']],
 '📖 Templo Xangô Filosofia':[['titulo','Título'],['texto','Conteúdo','textarea']],
 '📖 Elementos e sítios vibratórios dos orixás':[['titulo','Título'],['texto','Conteúdo','textarea']],
@@ -805,7 +807,7 @@ document.documentElement.classList.toggle('gestao-dashboard-home',home);
 const available=sections.filter(s=>s!==sections[0]&&s!=='🗓️ Mensalidades'&&s!=='🎥 Videoaulas');
 const groups=[
 ['Administração',/Médiuns|cadastro de médiuns|Financeiro|Inadimplências|Doações|Negócios|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas/],
-['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Umbanda\?|Filosofia|sítios vibratórios|Chamada dos orixás|Ervas dos Orixás|Cor das velas|Características dos Orixás|Estudos|Pontos riscados/],
+['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|sítios vibratórios|Chamada dos orixás|Ervas dos Orixás|Cor das velas|Características dos Orixás|Estudos|Pontos riscados/],
 ['Atividades espirituais',/Axés|axé para|Camarinhas|camarinhas|Palestras/],
 ['Atendimentos e outros módulos',/./]];
 const tile=s=>'<button type="button" data-tab="'+esc(s)+'" aria-current="'+(s===current)+'"><span class="dash-icon" aria-hidden="true">'+esc(sectionLabel(s).split(' ')[0])+'</span><span>'+esc(sectionLabel(s).split(' ').slice(1).join(' '))+'</span></button>';
@@ -943,6 +945,29 @@ choose(entries()[0]);list();
 $('history-add').onclick=()=>{if(canSwitch()){choose(null);title.focus();}};
 $('history-form').onsubmit=e=>{e.preventDefault();const texto=body.value,titulo=title.value.trim();if(!texto.trim()){feedback.textContent='Digite as perguntas e respostas antes de salvar.';return;}const old=entries(),id=selected||('perguntas-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)));const row={id,titulo,texto};data[tab]=old.some(x=>x.id===id)?old.map(x=>x.id===id?{...x,...row}:x):[...old,row];try{save();selected=id;title.value=titulo;list();feedback.textContent='Perguntas e respostas salvas neste aparelho.';}catch(err){data[tab]=old;feedback.textContent='Não foi possível salvar: '+err.message;}};
 return;
+}
+if(current==='📝 Anexar texto'){
+const tab=current;
+const entries=()=>Array.isArray(data[tab])?data[tab]:[];
+let selected=entries()[0]?.id||null;
+$('view').innerHTML='<div class="card"><h2>📝 Anexar texto</h2><form id="history-form"><label for="history-title">Título</label><input id="history-title" type="text"><label for="history-text">Texto</label><textarea id="history-text" style="width:100%;min-height:55dvh;box-sizing:border-box;font-size:17px;line-height:1.6;padding:16px" placeholder="Digite a texto..."></textarea><div class="actions"><button type="submit">Salvar texto</button></div><p id="history-feedback" role="status"></p></form><div class="actions"><button id="history-add" type="button">+ Adicionar texto</button></div><h3>Texto cadastradas</h3><div id="history-list"></div></div>';
+const title=$('history-title'), body=$('history-text'), feedback=$('history-feedback');
+function choose(row){selected=row?.id||null;title.value=row?.titulo||'';body.value=row?.texto||'';feedback.textContent='';}
+function canSwitch(){const old=entries().find(x=>x.id===selected);return (title.value===(old?.titulo||'')&&body.value===(old?.texto||''))||confirm('Descartar alterações não salvas?');}
+function list(){const el=$('history-list');el.replaceChildren();if(!entries().length)el.textContent='Nenhum conteúdo cadastrado.';entries().forEach((row,i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=row.titulo||('Pergunta '+(i+1));btn.style.cssText='display:block;width:100%;margin:0 0 10px;text-align:left;white-space:normal;overflow-wrap:anywhere';btn.onclick=()=>{if(canSwitch())choose(row);};el.append(btn);const del=document.createElement('button');del.type='button';del.textContent='Excluir';del.onclick=()=>{if(!confirm('Excluir este conteúdo?'))return;const old=entries();data[tab]=old.filter(x=>x.id!==row.id);try{save();if(selected===row.id)choose(entries()[0]);list();}catch(err){data[tab]=old;feedback.textContent='Não foi possível excluir: '+err.message;}};el.append(del);});}
+choose(entries()[0]);list();
+$('history-add').onclick=()=>{if(canSwitch()){choose(null);title.focus();}};
+$('history-form').onsubmit=e=>{e.preventDefault();const texto=body.value,titulo=title.value.trim();if(!texto.trim()){feedback.textContent='Digite as texto antes de salvar.';return;}const old=entries(),id=selected||('texto-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)));const row={id,titulo,texto};data[tab]=old.some(x=>x.id===id)?old.map(x=>x.id===id?{...x,...row}:x):[...old,row];try{save();selected=id;title.value=titulo;list();feedback.textContent='Texto salvas neste aparelho.';}catch(err){data[tab]=old;feedback.textContent='Não foi possível salvar: '+err.message;}};
+return;
+}
+if(current==='📎 Anexar foto ou arquivo'){
+const tab=current;
+$('view').innerHTML='<div class="card"><h2>📎 Anexar foto ou arquivo</h2><label>Título</label><input id="attachment-title"><label>Foto ou arquivo</label><input id="attachment-file" type="file" multiple><div class="actions"><button id="attachment-save" type="button">Salvar anexos</button></div><p id="attachment-status" role="status"></p><h3>Arquivos cadastrados</h3><div id="attachment-list"></div></div>';
+const status=$('attachment-status'),input=$('attachment-file'),button=$('attachment-save');
+const rows=()=>Array.isArray(data[tab])?data[tab]:[];
+function draw(){const list=$('attachment-list');list.replaceChildren();for(const row of rows()){const box=document.createElement('div');const title=document.createElement('h4');title.textContent=row.titulo||'Anexo';box.append(title);const links=document.createElement('div');links.innerHTML=debtAttachmentLinks(row.anexos||[]);box.append(links);const del=document.createElement('button');del.type='button';del.textContent='Excluir';del.onclick=async()=>{if(!confirm('Excluir este cadastro?'))return;const old=rows();try{data._deleted??={};data._deleted[tab]??={};data._deleted[tab][String(row.id)]=new Date().toISOString();data[tab]=old.filter(x=>x.id!==row.id);save();await window.GESTAO_STORAGE_FLUSH();draw();window.dispatchEvent(new Event('gestao-exclusao'));}catch(e){data[tab]=old;status.textContent=e.message;}};box.append(del);list.append(box);}}
+button.onclick=async()=>{const files=[...input.files];if(!files.length){status.textContent='Selecione uma foto ou arquivo.';return;}button.disabled=true;window.GESTAO_UNSAVED_FORM=true;let row;try{const anexos=[];for(const file of files){status.textContent='Enviando '+file.name;anexos.push({nome:file.name,tamanho:file.size,url:await window.GESTAO_STORAGE_UPLOAD(file)});}row={id:crypto.randomUUID(),titulo:$('attachment-title').value.trim()||files[0].name,anexos,updatedAt:new Date().toISOString()};data[tab]=rows().concat(row);save();await verifySavedRow(tab,row);input.value='';$('attachment-title').value='';draw();status.textContent='Anexos preparados. Confira a confirmação da nuvem.';window.dispatchEvent(new Event('gestao-dados-salvos'));}catch(e){if(row){data[tab]=rows().filter(x=>x.id!==row.id);try{save();}catch{}}status.textContent='Não foi possível salvar: '+e.message;}finally{button.disabled=false;window.GESTAO_UNSAVED_FORM=false;}};
+draw();return;
 }
 if(current==='📖 O que é a Umbanda?'){
 const tab=current;
