@@ -1109,14 +1109,14 @@ if(current==='🕯️ Cor das velas e seu significado'){
 const tab=current;
 const entries=()=>Array.isArray(data[tab])?data[tab]:[];
 let selected=entries()[0]?.id||null;
-$('view').innerHTML='<div class="card"><h2>🕯️ Cor das velas e seu significado</h2><form id="history-form"><label for="history-title">Título</label><input id="history-title" type="text"><label for="history-text">Conteúdo</label><textarea id="history-text" style="width:100%;min-height:55dvh;box-sizing:border-box;font-size:17px;line-height:1.6;padding:16px" placeholder="Digite o conteúdo..."></textarea><label for="herb-access">Liberar acesso por médium</label><select id="herb-access"><option value="admin">Somente administrador</option><option value="selected">Médiuns selecionados</option><option value="all">Todos os médiuns</option></select><div id="herb-members"></div><div class="actions"><button type="submit">Salvar conteúdo</button></div><p id="history-feedback" role="status"></p></form><div class="actions"><button id="history-add" type="button">+ Adicionar conteúdo</button></div><h3>Conteúdos cadastrados</h3><div id="history-list"></div></div>';
+$('view').innerHTML='<div class="card"><h2>🕯️ Cor das velas e seu significado</h2><form id="history-form"><label for="history-title">Título</label><input id="history-title" type="text"><label for="history-text">Conteúdo</label><textarea id="history-text" style="width:100%;min-height:55dvh;box-sizing:border-box;font-size:17px;line-height:1.6;padding:16px" placeholder="Digite o conteúdo..."></textarea><p>🔓 Disponível para todos os médiuns (somente leitura).</p><div class="actions"><button type="submit">Salvar conteúdo</button></div><p id="history-feedback" role="status"></p></form><div class="actions"><button id="history-add" type="button">+ Adicionar conteúdo</button></div><h3>Conteúdos cadastrados</h3><div id="history-list"></div></div>';
 const title=$('history-title'), body=$('history-text'), feedback=$('history-feedback');
-const access=$('herb-access'), members=$('herb-members'); const meds=(data['👥 Médiuns']||[]).filter(m=>m.id!=null); for(const m of meds){const label=document.createElement('label'), cb=document.createElement('input');cb.type='checkbox';cb.value=String(m.id);label.append(cb,document.createTextNode(' '+(m.nome||'')));members.append(label);} const checks=()=>Array.from(members.querySelectorAll('input'));const chosen=()=>checks().filter(x=>x.checked).map(x=>x.value);access.onchange=()=>{members.hidden=access.value!=='selected';};function choose(row){access.value=['all','selected'].includes(row?.herbAccess)?row.herbAccess:'admin';checks().forEach(x=>x.checked=(row?.herbMembers||[]).includes(x.value));access.onchange();selected=row?.id||null;title.value=row?.titulo||'';body.value=row?.texto||'';feedback.textContent='';}
-function canSwitch(){const old=entries().find(x=>x.id===selected);return (title.value===(old?.titulo||'')&&body.value===(old?.texto||'')&&access.value===(old?.herbAccess||'admin')&&JSON.stringify(chosen().sort())===JSON.stringify([...(old?.herbMembers||[])].sort()))||confirm('Descartar alterações não salvas?');}
+function choose(row){selected=row?.id||null;title.value=row?.titulo||'';body.value=row?.texto||'';feedback.textContent='';}
+function canSwitch(){const old=entries().find(x=>x.id===selected);return (title.value===(old?.titulo||'')&&body.value===(old?.texto||''))||confirm('Descartar alterações não salvas?');}
 function list(){const el=$('history-list');el.replaceChildren();if(!entries().length)el.textContent='Nenhum conteúdo cadastrado.';entries().forEach((row,i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=row.titulo||('Conteúdo '+(i+1));btn.style.margin='4px';btn.onclick=()=>{if(canSwitch())choose(row);};el.append(btn);});}
 choose(entries()[0]);list();
 $('history-add').onclick=()=>{if(canSwitch()){choose(null);title.focus();}};
-$('history-form').onsubmit=e=>{e.preventDefault();const texto=body.value,titulo=title.value.trim();if(!texto.trim()){feedback.textContent='Digite o conteúdo antes de salvar.';return;}const old=entries(),id=selected||('cores-velas-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)));const row={id,titulo,texto,herbAccess:access.value,herbMembers:access.value==='selected'?chosen():[]};data[tab]=old.some(x=>x.id===id)?old.map(x=>x.id===id?{...x,...row}:x):[...old,row];try{save();selected=id;title.value=titulo;list();feedback.textContent='Conteúdo salvo. Publique os dados individuais dos médiuns para atualizar os acessos.';}catch(err){data[tab]=old;feedback.textContent='Não foi possível salvar: '+err.message;}};
+$('history-form').onsubmit=e=>{e.preventDefault();const texto=body.value,titulo=title.value.trim();if(!texto.trim()){feedback.textContent='Digite o conteúdo antes de salvar.';return;}const old=entries(),id=selected||('cores-velas-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)));const row={...(old.find(x=>x.id===id)||{}),id,titulo,texto,herbAccess:'all',herbMembers:[]};data[tab]=old.some(x=>x.id===id)?old.map(x=>x.id===id?{...x,...row}:x):[...old,row];try{save();selected=id;title.value=titulo;list();feedback.textContent='Conteúdo salvo. Publique os dados individuais dos médiuns para atualizar os acessos.';}catch(err){data[tab]=old;feedback.textContent='Não foi possível salvar: '+err.message;}};
 return;
 }
 const fields=configs[current];if(current==='👥 Médiuns')monthlyDraft={};if(!fields){
@@ -1744,13 +1744,16 @@ camarinhasResumo:(()=>{const statusKey=localKey+'_financeiro_extra_status_v1',pa
 inadimplencias:arr('📋 Inadimplências').filter(row=>!!name&&norm(row.nome)===name).map(row=>pick(row,['mensalidade','loja','camarinha','sessaoExu','sessaoEspecial'])),
 agenda:arr('📆 Agenda diária').filter(own).map(r=>pick(r,['data','hora','rotina','realizada','observacoes'])),
 etica:shared('📜 Código de ética do templo',['texto']),
-historia:[],
-umbanda:[],
+historia:shared('📖 História do templo',['titulo','texto','anexos']),
+perguntasRespostas:shared('❓ Perguntas e respostas',['titulo','texto','anexos']),
+historiaCigana:shared('📎 Anexar foto ou arquivo',['titulo','texto','anexos']),
+umbanda:shared('📖 O que é a Umbanda?',['titulo','texto','anexos']),
+atabaque:shared('🪘 A história do atabaque',['titulo','texto','anexos']),
 filosofia:arr('📖 Templo Xangô Filosofia').filter(r=>m.id!=null&&Array.isArray(r.filosofiaMembers)&&r.filosofiaMembers.includes(String(m.id))).map(r=>pick(r,['titulo','texto'])),
 elementosOrixas:arr('📖 Elementos e sítios vibratórios dos orixás').filter(r=>m.id!=null&&Array.isArray(r.elementosMembers)&&r.elementosMembers.includes(String(m.id))).map(r=>pick(r,['titulo','texto'])),
 chamadaOrixas:arr('📖 Chamada dos orixás').filter(r=>m.id!=null&&Array.isArray(r.chamadaMembers)&&r.chamadaMembers.includes(String(m.id))).map(r=>pick(r,['titulo','texto'])),
 ervasOrixas:arr('🌿 Ervas dos Orixás').filter(r=>r.herbAccess==='all'||(r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id)))).map(r=>pick(r,['titulo','texto'])),
-coresVelas:arr('🕯️ Cor das velas e seu significado').filter(r=>r.herbAccess==='all'||(r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id)))).map(r=>pick(r,['titulo','texto'])),
+coresVelas:shared('🕯️ Cor das velas e seu significado',['titulo','texto','anexos']),
 jogosOraculares:arr('🃏 Como jogar cartas – Búzios – Outros').filter(r=>r.herbAccess==='all'||(r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id)))).map(r=>pick(r,['titulo','texto','anexos'])),
 ambientesEnergeticos:arr('✨ Ambientes energéticos').filter(r=>r.herbAccess==='all'||(r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id)))).map(r=>pick(r,['titulo','texto','anexos'])),
 comunicados:shared('📢 Comunicados',['data','titulo','mensagem','anexos']),
@@ -1939,6 +1942,11 @@ target.append(card);
 return target;
 }
 recordsPanel('etica','📜 Código de ética',[['texto','Código de ética']]);
+recordsPanel('historia','📖 História do templo',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
+recordsPanel('perguntasRespostas','❓ Perguntas e respostas',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
+recordsPanel('historiaCigana','📖 História do povo cigano',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
+recordsPanel('umbanda','📖 O que é a Umbanda?',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
+recordsPanel('atabaque','🪘 A história do atabaque',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 
 
 
@@ -2034,7 +2042,7 @@ if(Array.isArray(d.filosofia)&&d.filosofia.length)recordsPanel('filosofia','📖
 if(Array.isArray(d.elementosOrixas)&&d.elementosOrixas.length)recordsPanel('elementosOrixas','📖 Elementos e sítios vibratórios dos orixás',[['titulo','Título'],['texto','Conteúdo']]);
 if(Array.isArray(d.chamadaOrixas)&&d.chamadaOrixas.length)recordsPanel('chamadaOrixas','📖 Chamada dos orixás',[['titulo','Título'],['texto','Conteúdo']]);
 recordsPanel('ervasOrixas','🌿 Ervas dos Orixás',[['titulo','Título'],['texto','Conteúdo']]);
-recordsPanel('coresVelas','🕯️ Cor das velas e seu significado',[['titulo','Título'],['texto','Conteúdo']]);
+recordsPanel('coresVelas','🕯️ Cor das velas e seu significado',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 recordsPanel('jogosOraculares','🃏 Como jogar cartas – Búzios – Outros',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 recordsPanel('ambientesEnergeticos','✨ Ambientes energéticos',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 recordsPanel('pontosOrixas','🌿 Pontos riscados dos meus orixás',[['orixa','Orixá'],['imagem','Ponto riscado','image'],['significado','Significado do ponto']]);
