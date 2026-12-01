@@ -624,10 +624,11 @@ let debtAttachmentDraft=[],debtAttachmentReading=false;
 function debtAttachmentLinks(files){
 return (Array.isArray(files)?files:[]).filter(f=>f&&typeof f.url==='string'&&(/^data:[a-z0-9.+\/-]+;base64,[A-Za-z0-9+/=]+$/i.test(f.url)||window.GESTAO_STORAGE_REF?.(f.url))).map(f=>{
 const name=esc(f.nome||'Arquivo dos débitos'),url=esc(f.url);
+const video=/\.(mp4|mov|m4v|webm|ogv)$/i.test(f.nome||'')||/^data:video\//i.test(f.url);
 const image=/^data:image\/(?:jpeg|jpg|png|gif|webp|avif|bmp);base64,/i.test(f.url);
 const pdf=/^data:application\/pdf;base64,/i.test(f.url);
 const preview=image?'<img src="'+url+'" alt="'+name+'" style="display:block;width:100%;max-height:600px;object-fit:contain;border-radius:10px;margin:10px 0">':pdf?'<object data="'+url+'" type="application/pdf" aria-label="'+name+'" style="display:block;width:100%;height:500px;border:1px solid #cbded4;margin:10px 0"><p>Use Baixar arquivo para visualizar este PDF.</p></object>':'<p class="muted">Toque em Visualizar arquivo para ler o conteúdo sem baixar.</p>';
-return '<div class="debt-attachment-preview" style="border:1px solid #cbded4;border-radius:12px;padding:12px;margin:12px 0;max-width:100%;overflow:hidden"><strong>'+name+'</strong>'+preview+'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-preview-inline class="drive-link">👁️ Visualizar arquivo</button><a href="'+url+'" download="'+name+'" data-save-attachment class="drive-link">⬇️ Baixar original</a></div></div>';
+return '<div class="debt-attachment-preview" style="border:1px solid #cbded4;border-radius:12px;padding:12px;margin:12px 0;max-width:100%;overflow:hidden"><strong>'+name+'</strong>'+preview+'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-preview-inline class="drive-link">'+(video?'▶️ Reproduzir vídeo':'👁️ Visualizar arquivo')+'</button><a href="'+url+'" download="'+name+'" data-save-attachment class="drive-link">⬇️ Baixar original</a></div></div>';
 }).join('');
 }
 // Visualização dentro do app, sem download obrigatório. DOCX usa extração de texto segura.
@@ -655,7 +656,17 @@ document.addEventListener('click',async event=>{
  viewer.textContent='Abrindo visualização…';card.append(viewer);
  try{
   if(window.GESTAO_STORAGE_REF?.(url))url=await window.GESTAO_STORAGE_OPEN(url);
-  if(/\.(xlsx|xls)$/i.test(name)){
+  if(/\.(mp4|mov|m4v|webm|ogv)$/i.test(name)||/^data:video\//i.test(url)){
+   const raw=await (await fetch(url)).blob();
+   if(!viewer.isConnected)return;
+   const type=/\.mov$/i.test(name)?'video/quicktime':/\.webm$/i.test(name)?'video/webm':/\.ogv$/i.test(name)?'video/ogg':'video/mp4';
+   const blobUrl=URL.createObjectURL(raw.type.startsWith('video/')?raw:new Blob([raw],{type}));
+   viewer.textContent='';const video=document.createElement('video');video.controls=true;video.playsInline=true;video.preload='metadata';video.style.cssText='display:block;width:100%;max-height:55vh;background:#000;border-radius:8px';video.src=blobUrl;viewer.append(video);
+   const note=document.createElement('p');note.textContent='Toque no play para assistir e escutar.';viewer.append(note);
+   video.addEventListener('error',()=>{note.textContent='Formato não compatível com este aparelho. Utilize Baixar original ou envie uma versão MP4 (H.264/AAC).';});
+   const observer=new MutationObserver(()=>{if(!video.isConnected){video.pause();URL.revokeObjectURL(blobUrl);observer.disconnect();}});observer.observe(document.body,{childList:true,subtree:true});
+   video.play().catch(()=>{});
+  }else if(/\.(xlsx|xls)$/i.test(name)){
    if(!window.XLSX)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';s.onload=resolve;s.onerror=()=>reject(Error('Visualizador Excel indisponível'));document.head.append(s);});
    const book=window.XLSX.read(await (await fetch(url)).arrayBuffer(),{type:'array'});
    viewer.textContent='';const select=document.createElement('select'),area=document.createElement('div');area.style.overflowX='auto';
