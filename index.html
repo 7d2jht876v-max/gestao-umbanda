@@ -1490,7 +1490,7 @@ root.innerHTML='<h2 style="margin:0 0 8px">'+(localNotebookSync?'🏠 Acesso pel
 document.querySelector('main').prepend(root);
 const status=root.querySelector('#cloud-status'),controls=root.querySelector('#cloud-controls');
 const main=document.querySelector('main');
-function setAccess(isAdmin){if(window.GESTAO_CLOUD_ONLY){if(isAdmin)delete document.documentElement.dataset.cloudLocked;else document.documentElement.dataset.cloudLocked='';}for(const el of main.children){if(el!==root)el.style.display=isAdmin?'':'none';}}
+function setAccess(isAdmin){if(!isAdmin)document.getElementById('cloud-admin-bottom')?.remove();if(window.GESTAO_CLOUD_ONLY){if(isAdmin)delete document.documentElement.dataset.cloudLocked;else document.documentElement.dataset.cloudLocked='';}for(const el of main.children){if(el!==root)el.style.display=isAdmin?'':'none';}}
 setAccess(false);
 const readOnlyStyle=document.createElement('style');readOnlyStyle.textContent='html[data-gestao-read-only] #entry,html[data-gestao-read-only] [data-edit],html[data-gestao-read-only] [data-delete],html[data-gestao-read-only] [data-rf-save],html[data-gestao-read-only] input[type=file]{display:none!important}';document.head.append(readOnlyStyle);
 document.addEventListener('submit',event=>{if(desktopAdmin&&!root.contains(event.target)){event.preventDefault();event.stopImmediatePropagation();}},true);
@@ -1500,7 +1500,7 @@ let activeAdminId=null;
 let recovering=false;
 let recoveryReady=false;
 client.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){recovering=true;recoveryReady=true;setTimeout(showRecoveryForm,0)}});
-function msg(s){status.textContent=s}
+function msg(s){status.textContent=s;const bottomStatus=document.getElementById('cloud-admin-bottom-status');if(bottomStatus)bottomStatus.textContent=s}
 function errorText(e){return e?.message||'Erro desconhecido'}
 function showRecoveryForm(){
 recovering=true;
@@ -1988,7 +1988,7 @@ financeiro:arr('💰 Financeiro').filter(t=>match(t.medium)),
 // Keep each transaction small: photos and attachments can make the full list
 // exceed the database statement timeout. Upserts make a partial retry safe.
 mediumPublishBusy=true;
-const publishButton=root.querySelector('#medium-publish');
+const publishButton=document.getElementById('medium-publish');
 if(publishButton)publishButton.disabled=true;
 let completed=0,unchanged=0;
 try{
@@ -2132,22 +2132,23 @@ const pendingSync=!desktopAdmin&&!!localStorage.getItem(localKey+'-auto-sync-pen
  if(!desktopAdmin)safeSyncRemoveItem(localKey+'-auto-sync-pending');
 }
 setAccess(true);msg(localNotebookSync?'Conectado: '+user.email+' • Administrador. Use Sincronizar para atualizar o iPhone e o notebook.':'Conectado: '+user.email+' • Dados carregados. Alterações são enviadas automaticamente à nuvem.');
+document.getElementById('cloud-admin-bottom')?.remove();
 controls.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="medium-publish">Publicar dados individuais dos médiuns</button><button id="medium-provision">Cadastrar acessos com senha padrão</button><button id="cloud-device-sync">☁️ Sincronizar com a nuvem</button><button id="cloud-out" style="background:#666">Sair</button></div>';
 root.querySelector('#cloud-out').onclick=logout;
 root.querySelector('#cloud-device-sync').onclick=()=>void synchronizeDevices(true,true);
-root.querySelector('#medium-publish').onclick=publishMediumData;
+document.getElementById('medium-publish').onclick=publishMediumData;
 // Controles de publicação permanecem disponíveis ao administrador autenticado.
 if(localNotebookSync&&new URLSearchParams(location.search).get('publicar')==='1'){
- const publishButton=root.querySelector('#medium-publish');
+ const publishButton=document.getElementById('medium-publish');
  publishButton.style.cssText='background:#ad6320;outline:3px solid #f1c56b;outline-offset:3px';
  const tip=document.createElement('p');tip.textContent='Toque no botão destacado para publicar os cadastros individuais dos médiuns.';tip.style.fontWeight='bold';controls.prepend(tip);
  root.scrollIntoView({block:'start',behavior:'smooth'});
 }
 
 
-root.querySelector('#medium-provision').onclick=async()=>{
+document.getElementById('medium-provision').onclick=async()=>{
  if(!localNotebookSync){msg('Cadastro de acessos na nuvem desativado. Use o servidor do notebook.');return;}
- const button=root.querySelector('#medium-provision');button.disabled=true;
+ const button=document.getElementById('medium-provision');button.disabled=true;
  msg('Cadastrando acessos dos e-mails publicados…');
  try{
  const {data,error}=await client.functions.invoke('provisionar-mediuns',{body:{}});
@@ -2169,7 +2170,8 @@ generate.onclick=generateInstallLink;
 copy.onclick=async()=>{try{if(!navigator.clipboard?.writeText)throw Error('Cópia manual');await navigator.clipboard.writeText(field.value);feedback.textContent='Link copiado!';}catch{field.focus();field.select();field.setSelectionRange(0,field.value.length);feedback.textContent='Link selecionado. Toque e segure no campo e escolha Copiar.';}};
 share.append(heading,generate,label,field,copy,link,feedback);controls.append(share);generateInstallLink();
 
-if(desktopAdmin){document.documentElement.dataset.gestaoReadOnly='';root.querySelector('#medium-publish')?.remove();root.querySelector('#medium-provision')?.remove();const b=root.querySelector('#cloud-device-sync');if(b){b.textContent='Atualizar consulta da nuvem';b.onclick=()=>void synchronizeDevices(false,true);}msg('Notebook • somente consulta. Alterações e publicações exclusivamente pelo iPhone.');}else{delete document.documentElement.dataset.gestaoReadOnly;if(pendingSync){msg('Acesso restabelecido. Alterações locais preservadas; retomando sincronização…');void synchronizeDevices(true,true);}else void synchronizeDevices(false);}
+if(desktopAdmin){document.documentElement.dataset.gestaoReadOnly='';document.getElementById('medium-publish')?.remove();document.getElementById('medium-provision')?.remove();const b=root.querySelector('#cloud-device-sync');if(b){b.textContent='Atualizar consulta da nuvem';b.onclick=()=>void synchronizeDevices(false,true);}msg('Notebook • somente consulta. Alterações e publicações exclusivamente pelo iPhone.');}else{delete document.documentElement.dataset.gestaoReadOnly;if(pendingSync){msg('Acesso restabelecido. Alterações locais preservadas; retomando sincronização…');void synchronizeDevices(true,true);}else void synchronizeDevices(false);}
+const bottom=document.createElement('div');bottom.id='cloud-admin-bottom';bottom.className='card';bottom.style.cssText='margin:18px 0;padding:16px;border-radius:14px';const bottomHeading=document.createElement('h2');bottomHeading.textContent='Administração de acessos dos médiuns';const bottomStatus=document.createElement('p');bottomStatus.id='cloud-admin-bottom-status';bottomStatus.setAttribute('role','status');bottomStatus.textContent=status.textContent;const bottomActions=document.createElement('div');bottomActions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';for(const id of ['medium-publish','medium-provision']){const b=root.querySelector('#'+id);if(b)bottomActions.append(b)}bottom.append(bottomHeading,bottomStatus,bottomActions,share);main.querySelector('footer').before(bottom);
 }catch(error){role=null;setAccess(false);msg(errorText(error));formLogin();}
 }
 function syncCanonical(value){
