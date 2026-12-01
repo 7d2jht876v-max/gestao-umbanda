@@ -469,20 +469,12 @@ if(financeOnly)return '<div class="card"><h2>Resumo financeiro</h2><p class="mut
 return birthdayNotice()+'<div class="card"><h2>Visão geral do Templo Xangô</h2><p class="muted">Resumo dos registros salvos neste aparelho • Atualização 217</p><button type="button" id="dashboard-refresh">↻ Atualizar painel</button><p id="dashboard-refresh-status" class="muted" role="status">Conferido às '+esc(new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))+'</p><div class="dash-grid">'+
 tile('Médiuns',med.length,'👥 Médiuns','Ver cadastros')+
 tile('Formulários de médiuns',mediumDocs.length,'📎 Formulário de cadastro de médiuns',mediumFiles+' documento(s) e foto(s) anexado(s)')+
-tile('Código de ética',arr('📜 Código de ética do templo')[0]?.texto?.trim()?'Preenchido':'A preencher','📜 Código de ética do templo','Consultar ou editar o código')+
-tile('Agenda diária',arr('📆 Agenda diária').filter(x=>x.realizada!=='Sim').length,'📆 Agenda diária','Rotinas pendentes')+
-tile('Sessões',sessions.length,'📅 Sessões','Ver calendário')+
 tile('Tarefas pendentes',pending.length,'🧹 Tarefas','Ver responsáveis')+
 tile('Atendimentos',arr('📋 Atendimentos').length,'📋 Atendimentos','Ver agenda')+
 tile('Mensalidades pendentes',homeRecordCounts.monthlyPending,'💰 Financeiro','Marcadas como pendentes; a vencer fica separado')+
-tile('Compras',arr('🛒 Compras').filter(x=>!['Comprado','Concluído'].includes(x.status)).length,'🛒 Compras','Materiais pendentes')+
 tile('Financeiro',homeRecordCounts.finance,'💰 Financeiro','Registros com valor nas categorias e lançamentos')+
 tile('Inadimplências',debtMoney(debtTotal),'📋 Inadimplências',debtRows.length+' cadastro(s) • Ver valores em aberto')+
 tile('Comunicados',arr('📢 Comunicados').length,'📢 Comunicados','Ver avisos')+
-tile('Estudos',arr('🎓 Estudos').length,'🎓 Estudos','Ver materiais de estudo')+
-tile('Axés',arr('🌿 Axés').length,'🌿 Axés','Ver axés da semana')+
-tile('Características dos filhos de cada orixá',configs['📖 Características dos Orixás'].filter(([key])=>String(mergedOrixaCharacteristics()[key]||'').trim()).length,'📖 Características dos Orixás','Consultar características')+
-tile('Aniversariantes do Templo',arr('🎂 Aniversariantes do Templo').length,'🎂 Aniversariantes do Templo','Ver aniversariantes')+
 tile('Negócios – Empresas',arr('🏢 Negócios – Empresas').length,'🏢 Negócios – Empresas','Ver parcerias e faturamento')+
 tile('Trabalhos consulente',arr('📝 Trabalhos consulente').length,'📝 Trabalhos consulente','Ver acompanhamentos')+
 '</div></div>'+birthdayMonthlySummary()+
