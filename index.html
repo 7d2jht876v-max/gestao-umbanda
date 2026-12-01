@@ -326,7 +326,7 @@ const weeklyAxeTabIndex=sections.indexOf('📅 Axés da semana');if(weeklyAxeTab
 const gameTabIndex=sections.indexOf('🔮 Jogo de tarô cigano e Búzios');
 if(gameTabIndex>=0)sections.push(...sections.splice(gameTabIndex,1));
 sections.push(...sections.splice(sections.indexOf('🤲 Doações'),1));
-const sectionLabel=s=>s==='🔮 Jogo de tarô cigano e Búzios'?'🔮 Baralho Cigano e Búzios':s==='📖 Características dos Orixás'?'📖 Características dos filhos de cada orixá':s==='📋 Atendimentos'?'📋 Atendimento / Jogo / Radiestesia':s;
+const sectionLabel=s=>s==='📎 Anexar foto ou arquivo'?'📖 História do povo cigano':s==='🔮 Jogo de tarô cigano e Búzios'?'🔮 Baralho Cigano e Búzios':s==='📖 Características dos Orixás'?'📖 Características dos filhos de cada orixá':s==='📋 Atendimentos'?'📋 Atendimento / Jogo / Radiestesia':s;
 const blank=()=>Object.fromEntries(sections.filter(s=>configs[s]).map(s=>[s,[]]));
 let data=blank();try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&typeof d==='object'){for(const s of Object.keys(data))if(Array.isArray(d[s]))data[s]=d[s];if(d._deleted&&typeof d._deleted==='object')data._deleted=d._deleted;}}catch(e){}
 let current=sections[0];
@@ -962,12 +962,17 @@ return;
 }
 if(current==='📎 Anexar foto ou arquivo'){
 const tab=current;
-$('view').innerHTML='<div class="card"><h2>📎 Anexar foto ou arquivo</h2><label>Título</label><input id="attachment-title"><label>Foto ou arquivo</label><input id="attachment-file" type="file" multiple><div class="actions"><button id="attachment-save" type="button">Salvar anexos</button></div><p id="attachment-status" role="status"></p><h3>Arquivos cadastrados</h3><div id="attachment-list"></div></div>';
-const status=$('attachment-status'),input=$('attachment-file'),button=$('attachment-save');
-const rows=()=>Array.isArray(data[tab])?data[tab]:[];
-function draw(){const list=$('attachment-list');list.replaceChildren();for(const row of rows()){const box=document.createElement('div');const title=document.createElement('h4');title.textContent=row.titulo||'Anexo';box.append(title);const links=document.createElement('div');links.innerHTML=debtAttachmentLinks(row.anexos||[]);box.append(links);const del=document.createElement('button');del.type='button';del.textContent='Excluir';del.onclick=async()=>{if(!confirm('Excluir este cadastro?'))return;const old=rows();try{data._deleted??={};data._deleted[tab]??={};data._deleted[tab][String(row.id)]=new Date().toISOString();data[tab]=old.filter(x=>x.id!==row.id);save();await window.GESTAO_STORAGE_FLUSH();draw();window.dispatchEvent(new Event('gestao-exclusao'));}catch(e){data[tab]=old;status.textContent=e.message;}};box.append(del);list.append(box);}}
-button.onclick=async()=>{const files=[...input.files];if(!files.length){status.textContent='Selecione uma foto ou arquivo.';return;}button.disabled=true;window.GESTAO_UNSAVED_FORM=true;let row;try{const anexos=[];for(const file of files){status.textContent='Enviando '+file.name;anexos.push({nome:file.name,tamanho:file.size,url:await window.GESTAO_STORAGE_UPLOAD(file)});}row={id:crypto.randomUUID(),titulo:$('attachment-title').value.trim()||files[0].name,anexos,updatedAt:new Date().toISOString()};data[tab]=rows().concat(row);save();await verifySavedRow(tab,row);input.value='';$('attachment-title').value='';draw();status.textContent='Anexos preparados. Confira a confirmação da nuvem.';window.dispatchEvent(new Event('gestao-dados-salvos'));}catch(e){if(row){data[tab]=rows().filter(x=>x.id!==row.id);try{save();}catch{}}status.textContent='Não foi possível salvar: '+e.message;}finally{button.disabled=false;window.GESTAO_UNSAVED_FORM=false;}};
-draw();return;
+const entries=()=>Array.isArray(data[tab])?data[tab]:[];
+let selected=entries()[0]?.id||null;
+$('view').innerHTML='<div class="card"><h2>📖 História do povo cigano</h2><form id="history-form"><label for="history-title">Título da história</label><input id="history-title" type="text"><label for="history-text">História do povo cigano</label><textarea id="history-text" style="width:100%;min-height:55dvh;box-sizing:border-box;font-size:17px;line-height:1.6;padding:16px" placeholder="Digite a história do povo cigano..."></textarea><div class="actions"><button type="submit">Salvar história do povo cigano</button></div><p id="history-feedback" role="status"></p></form><div class="actions"><button id="history-add" type="button">+ Adicionar história</button></div><h3>Histórias cadastradas</h3><div id="history-list"></div></div>';
+const title=$('history-title'), body=$('history-text'), feedback=$('history-feedback');
+function choose(row){selected=row?.id||null;title.value=row?.titulo||'';body.value=row?.texto||'';feedback.textContent='';}
+function canSwitch(){const old=entries().find(x=>x.id===selected);return (title.value===(old?.titulo||'')&&body.value===(old?.texto||''))||confirm('Descartar alterações não salvas?');}
+function list(){const el=$('history-list');el.replaceChildren();if(!entries().length)el.textContent='Nenhuma história cadastrada.';entries().forEach((row,i)=>{const btn=document.createElement('button');btn.type='button';btn.textContent=row.titulo||('História '+(i+1));btn.style.cssText='display:block;width:100%;margin:0 0 10px;text-align:left;white-space:normal;overflow-wrap:anywhere';btn.onclick=()=>{if(canSwitch())choose(row);};el.append(btn);if(row.anexos?.length){const links=document.createElement('div');links.innerHTML=debtAttachmentLinks(row.anexos);el.append(links);}});}
+choose(entries()[0]);list();
+$('history-add').onclick=()=>{if(canSwitch()){choose(null);title.focus();}};
+$('history-form').onsubmit=e=>{e.preventDefault();const texto=body.value,titulo=title.value.trim();if(!texto.trim()){feedback.textContent='Digite a história antes de salvar.';return;}const old=entries(),id=selected||('historia-cigana-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)));const row={id,titulo,texto,updatedAt:new Date().toISOString()};data[tab]=old.some(x=>x.id===id)?old.map(x=>x.id===id?{...x,...row}:x):[...old,row];try{save();selected=id;title.value=titulo;list();feedback.textContent='História salva neste aparelho.';}catch(err){data[tab]=old;feedback.textContent='Não foi possível salvar: '+err.message;}};
+return;
 }
 if(current==='📖 O que é a Umbanda?'){
 const tab=current;
