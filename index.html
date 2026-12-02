@@ -1290,6 +1290,17 @@ selector.onchange=apply;$('guardian-filter-clear').onclick=()=>{selector.value='
 }
 if(current==='📢 Comunicados'||current==='🎓 Estudos'||current==='🕯️ Camarinhas'||current==='📋 Escala de axé para a mesa Exu'){setupDebtAttachments();$('debt-attachment-input').previousElementSibling.textContent='Anexar arquivos e fotos';}
 if(current==='🕯️ Camarinhas'||current==='📋 Escala de axé para a mesa Exu'){const input=$('debt-attachment-input');input.previousElementSibling.textContent='Incluir arquivo e foto';const button=document.createElement('button');button.type='button';button.textContent='📎 Incluir arquivo e foto';button.onclick=()=>input.click();input.before(button);}
+if(current==='🕯️ Camarinhas'){
+const key='_camarinha_folder_access',id='folder-camarinhas-main';
+const saved=()=> (Array.isArray(data[key])?data[key]:[]).find(r=>r.id===id);
+const allowed=new Set((saved()?.members||[]).map(String));
+const box=document.createElement('details');box.className='card';const summary=document.createElement('summary');summary.textContent='🔒 Liberar Camarinhas por médium ('+allowed.size+')';box.append(summary);
+const note=document.createElement('p');note.textContent='Marque somente os médiuns autorizados conforme sua evolução. Desmarque para revogar. Sem seleção, a pasta fica restrita ao administrador.';box.append(note);
+const checks=[];for(const m of (data['👥 Médiuns']||[]).filter(m=>m.id!=null&&String(m.email||'').trim()).sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR'))){const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 0';const cb=document.createElement('input');cb.type='checkbox';cb.value=String(m.id);cb.checked=allowed.has(cb.value);cb.style.cssText='width:22px;height:22px;flex:none';checks.push(cb);label.append(cb,document.createTextNode(m.nome||''));box.append(label);}
+const apply=document.createElement('button');apply.type='button';apply.textContent='Salvar liberação';const status=document.createElement('p');status.setAttribute('role','status');box.append(apply,status);
+apply.onclick=async()=>{apply.disabled=true;const old=data[key];const row={id,pasta:'camarinhas-main',members:checks.filter(x=>x.checked).map(x=>x.value),updatedAt:new Date().toISOString()};try{data[key]=(Array.isArray(old)?old:[]).filter(x=>x.id!==id).concat(row);save();await verifySavedRow(key,row);summary.textContent='🔒 Liberar Camarinhas por médium ('+row.members.length+')';status.textContent='Liberação salva. Publique os dados individuais para efetivar os acessos.';window.dispatchEvent(new Event('gestao-dados-salvos'));}catch(e){if(old===undefined)delete data[key];else data[key]=old;save();status.textContent='Falha ao salvar: '+e.message;}finally{apply.disabled=false;}};
+$('view').prepend(box);
+}
 if(current==='📎 Formulário de cadastro de médiuns'){setupDebtAttachments();$('f_nome').required=true;$('debt-attachment-input').previousElementSibling.textContent='Anexar documentos e fotos';}
 if(current==='👥 Médiuns'||current==='📎 Formulário de cadastro de médiuns'){
 const allRows=data[current]||[];
@@ -1823,6 +1834,7 @@ const own=row=>!!name&&norm(row.medium)===name;
 const pick=(row,keys)=>Object.fromEntries(keys.filter(k=>row[k]!==undefined).map(k=>[k,row[k]]));
 const shared=(tab,keys)=>arr(tab).map(r=>pick(r,keys));
 return {
+camarinhasLiberadas:arr('_camarinha_folder_access').some(r=>r.id==='folder-camarinhas-main'&&m.id!=null&&Array.isArray(r.members)&&r.members.includes(String(m.id)))?arr('🕯️ Camarinhas').filter(r=>!r.medium||own(r)||r.medium==='Todos os médiuns').map(r=>pick(r,['titulo','orixa','inicio','termino','anexos'])):[],
 exerciciosCamarinhas:(()=>{const allowed=new Set(arr('_camarinha_folder_access').filter(r=>m.id!=null&&Array.isArray(r.members)&&r.members.includes(String(m.id))).map(r=>String(r.pasta)));return arr('📂 Exercícios das camarinhas').filter(r=>allowed.has(String(r.pasta))).map(r=>pick(r,['pasta','titulo','anexos']));})(),
 resumoFinanceiro:dashboardFinanceSourceRows(source,localStorage,localKey).filter(own),
 camarinhasResumo:(()=>{const statusKey=localKey+'_financeiro_extra_status_v1',paymentsKey=localKey+'_camarinha_pagamentos_v1';let statuses={},payments={};try{statuses=JSON.parse(localStorage.getItem(statusKey)||'{}')||{}}catch(e){}try{payments=JSON.parse(localStorage.getItem(paymentsKey)||'{}')||{}}catch(e){}return Array.from({length:9},(_,i)=>{const label='Camarinha '+(i+1),id=name+'|Camarinha|'+label,base=Math.max(0,Math.round((Number(statuses['valor|'+id])||0)*100)),list=Array.isArray(payments[id])?payments[id]:[],paid=list.reduce((n,p)=>n+(Number.isFinite(Number(p.cents))?Math.max(0,Number(p.cents)):0),0);const received=paid>0?Math.min(base,paid):statuses[id]==='Pago'?base:0;return {nome:label,valor:base/100,pago:received/100,pendente:(base-received)/100,status:base>0&&received===base?'Pago':'Pendente'};});})(),
@@ -2102,6 +2114,7 @@ agendaItems.set(written.entry_id,written.dados);drawAgenda();fillAgenda(written.
 }catch(err){agendaFeedback.textContent='Não foi possível salvar: '+errorText(err);}
 finally{saveAgenda.disabled=false;newAgenda.disabled=false;}
 };
+if(Array.isArray(d.camarinhasLiberadas)&&d.camarinhasLiberadas.length)recordsPanel('camarinhasLiberadas','🕯️ Camarinhas',[['titulo','Nome da camarinha'],['orixa','Orixá'],['inicio','Data de início'],['termino','Data de término'],['anexos','Arquivos e fotos','attachments']]);
 if(Array.isArray(d.exerciciosCamarinhas)&&d.exerciciosCamarinhas.length)recordsPanel('exerciciosCamarinhas','📂 Exercícios das camarinhas',[['titulo','Pasta'],['anexos','Arquivos','attachments']]);
 recordsPanel('comunicados','📢 Comunicados',[['data','Data'],['titulo','Título'],['mensagem','Mensagem'],['anexos','Arquivos e fotos','attachments']]);
 recordsPanel('estudos','🎓 Estudos',[['tipo','Tipo'],['titulo','Título'],['link','Abrir material','link'],['anexos','Fotos e arquivos','attachments']]);
