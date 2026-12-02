@@ -2033,7 +2033,7 @@ for(const row of records){const card=document.createElement('div');card.classNam
 
 function recordsPanel(key,title,cols){
 const target=panel(title),records=Array.isArray(d[key])?d[key]:[];
-if(!records.length){const p=document.createElement('p');p.textContent='Nenhum conteúdo publicado. O administrador deve publicar ou atualizar os dados dos médiuns.';target.append(p)}
+if(!records.length){const p=document.createElement('p');p.textContent=key==='camarinhasLiberadas'?'Nenhum documento individual liberado no momento. Aguarde a revisão e autorização do administrador.':'Nenhum conteúdo publicado. O administrador deve publicar ou atualizar os dados dos médiuns.';target.append(p)}
 for(const row of records){
 const card=document.createElement('div');card.className='portal-entry';
 for(const [key,label,type] of cols){
@@ -2125,7 +2125,7 @@ agendaItems.set(written.entry_id,written.dados);drawAgenda();fillAgenda(written.
 finally{saveAgenda.disabled=false;newAgenda.disabled=false;}
 };
 d.camarinhasLiberadas=(Array.isArray(d.camarinhasLiberadas)?d.camarinhasLiberadas:[]).filter(r=>med.id!=null&&String(r.ownerMediumId||'')===String(med.id)&&String(r.medium||'').trim().toLocaleLowerCase('pt-BR')===String(med.nome||'').trim().toLocaleLowerCase('pt-BR')&&String(med.nome||'').trim()&&String(med.email||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase());
-if(Array.isArray(d.camarinhasLiberadas)&&d.camarinhasLiberadas.length)recordsPanel('camarinhasLiberadas','🕯️ Camarinhas',[['titulo','Nome da camarinha'],['orixa','Orixá'],['inicio','Data de início'],['termino','Data de término'],['anexos','Arquivos e fotos','attachments']]);
+recordsPanel('camarinhasLiberadas','🕯️ Camarinhas',[['titulo','Nome da camarinha'],['orixa','Orixá'],['inicio','Data de início'],['termino','Data de término'],['anexos','Arquivos e fotos','attachments']]);
 if(Array.isArray(d.exerciciosCamarinhas)&&d.exerciciosCamarinhas.length)recordsPanel('exerciciosCamarinhas','📂 Exercícios das camarinhas',[['titulo','Pasta'],['anexos','Arquivos','attachments']]);
 recordsPanel('comunicados','📢 Comunicados',[['data','Data'],['titulo','Título'],['mensagem','Mensagem'],['anexos','Arquivos e fotos','attachments']]);
 recordsPanel('estudos','🎓 Estudos',[['tipo','Tipo'],['titulo','Título'],['link','Abrir material','link'],['anexos','Fotos e arquivos','attachments']]);
