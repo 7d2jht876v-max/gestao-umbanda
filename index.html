@@ -857,7 +857,32 @@ window.gestaoRichEditor=function(field){
  button('📷 Inserir imagem no texto',()=>{remember();picker.click();});picker.onchange=()=>insertFiles([...picker.files]);
  let activeImage=null;ed.addEventListener('click',e=>{activeImage=e.target.tagName==='IMG'?e.target:null;});
  for(const w of [50,75,100])button(w+'%',()=>{if(activeImage&&ed.contains(activeImage))activeImage.style.width=w+'%';});
- ed.addEventListener('paste',e=>{e.preventDefault();if(uploading||field.disabled)return;const clip=e.clipboardData, html=clip.getData('text/html'),txt=clip.getData('text/plain');const files=[...clip.files].filter(f=>f.type.startsWith('image/'));if(html){const doc=new DOMParser().parseFromString(html,'text/html');const hasImages=!!doc.querySelector('img');document.execCommand('insertHTML',false,window.gestaoRichClean(html));remember();if(hasImages&&!files.length)status.textContent='Texto colado. Insira as imagens do Word pelo botão de imagem.';}else if(txt){document.execCommand('insertText',false,txt);remember();}if(files.length)insertFiles(files);});
+ async function importRichHTML(html,clipboardFiles=[]){
+ if(uploading||field.disabled)return;
+ uploading=true;status.textContent='Importando texto e imagens à nuvem…';
+ try{
+ const doc=new DOMParser().parseFromString(html,'text/html');
+ let i=0;const imgs=[...doc.body.querySelectorAll('img')];
+ for(const img of imgs){
+ const src=img.getAttribute('data-rich-ref')||img.getAttribute('src')||'';
+ if(/^gestao-storage:[a-f0-9]{64}$/.test(src))continue;
+ let file;
+ if(/^data:image\/(png|jpeg|webp|gif);base64,/i.test(src)){
+ const blob=await (await fetch(src)).blob();file=new File([blob],'imagem-'+(++i)+'.'+blob.type.split('/')[1],{type:blob.type});
+ }else if(clipboardFiles.length===imgs.length){file=clipboardFiles[imgs.indexOf(img)];}
+ else throw Error('Uma imagem não está incorporada. Importe o HTML completo com imagens ou use Inserir imagem no texto.');
+ const ref=await window.GESTAO_STORAGE_UPLOAD(file);
+ img.setAttribute('data-rich-ref',ref);img.setAttribute('src',ref);
+ status.textContent='Imagens importadas: '+(imgs.indexOf(img)+1)+' de '+imgs.length;
+ }
+ focus();document.execCommand('insertHTML',false,window.gestaoRichClean(doc.body.innerHTML));remember();
+ status.textContent='Texto e imagens importados. Salve o conteúdo.';
+ }catch(err){status.textContent='Falha na importação: '+err.message;}finally{uploading=false;}
+ }
+ const htmlPicker=document.createElement('input');htmlPicker.type='file';htmlPicker.accept='.html,.htm,text/html';htmlPicker.hidden=true;htmlPicker.style.display='none';box.append(htmlPicker);
+ button('📄 Importar texto com imagens (HTML)',()=>{remember();htmlPicker.click();});
+ htmlPicker.onchange=async()=>{const file=htmlPicker.files[0];if(!file)return;try{await importRichHTML(await file.text());}catch(err){status.textContent='Falha ao ler arquivo: '+err.message;}finally{htmlPicker.value='';}};
+ ed.addEventListener('paste',e=>{e.preventDefault();if(uploading||field.disabled)return;const clip=e.clipboardData,html=clip.getData('text/html'),txt=clip.getData('text/plain');const files=[...clip.files].filter(f=>f.type.startsWith('image/'));if(html){const doc=new DOMParser().parseFromString(html,'text/html');if(doc.querySelector('img')){importRichHTML(html,files);return;}document.execCommand('insertHTML',false,window.gestaoRichClean(html));remember();}else if(txt){document.execCommand('insertText',false,txt);remember();}if(files.length)insertFiles(files);});
  ed.addEventListener('drop',e=>e.preventDefault());
  Object.defineProperty(field,'value',{get(){const value=clean();return value===baseline?original:(ed.textContent.trim()||ed.querySelector('img')?window.gestaoRichPrefix+value:'');},set(v){original=String(v||'');range=null;activeImage=null;if(original.startsWith(window.gestaoRichPrefix))ed.innerHTML=window.gestaoRichClean(original.slice(window.gestaoRichPrefix.length));else ed.textContent=original;baseline=clean();}});
  const observer=new MutationObserver(()=>{ed.contentEditable=field.disabled?'false':'true';});observer.observe(field,{attributes:true,attributeFilter:['disabled']});
