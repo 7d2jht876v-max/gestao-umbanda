@@ -765,10 +765,10 @@ localStorage.setItem(KEY,JSON.stringify(next));await window.GESTAO_STORAGE_FLUSH
 }
 
 function setupDebtAttachments(){
-debtAttachmentDraft=[];debtAttachmentReading=false;const panel=document.createElement('div');panel.style.gridColumn='1/-1';panel.innerHTML='<label for="debt-attachment-input">Foto ou arquivo dos débitos</label><input id="debt-attachment-input" type="file" multiple><p class="muted">Arquivos enviados diretamente ao Storage privado. Até 50 MB por arquivo. Toque em Salvar cadastro ou Salvar alterações para confirmar o vínculo.</p><p id="debt-attachment-status" role="status"></p><div id="debt-attachment-list"></div>';
+debtAttachmentDraft=[];debtAttachmentReading=false;const panel=document.createElement('div');panel.style.gridColumn='1/-1';panel.innerHTML='<label for="debt-attachment-input">Foto ou arquivo dos débitos</label><input id="debt-attachment-input" type="file" multiple><p class="muted">Arquivos enviados diretamente ao Storage privado. Até 500 MB por arquivo. Toque em Salvar cadastro ou Salvar alterações para confirmar o vínculo.</p><p id="debt-attachment-status" role="status"></p><div id="debt-attachment-list"></div>';
 $('entry').querySelector('.actions').before(panel);drawDebtAttachments();
 $('debt-attachment-input').onchange=async e=>{let files=[...e.target.files];if(!files.length)return;debtAttachmentReading=true;const input=e.target;input.disabled=true;const saveButton=$('save-entry');saveButton.disabled=true;const status=$('debt-attachment-status');status.textContent='Preparando anexos…';try{
-if(files.some(f=>f.size>50*1024*1024))throw Error('Escolha arquivos de até 50 MB cada.');
+if(files.some(f=>f.size>500*1024*1024))throw Error('Escolha arquivos de até 500 MB cada.');
 const added=[];for(const file of files){const url=await window.GESTAO_STORAGE_UPLOAD(file);added.push({nome:file.name,tamanho:file.size,url});}
 if(!input.isConnected)return;debtAttachmentDraft.push(...added);drawDebtAttachments();window.GESTAO_UNSAVED_FORM=true;debtAttachmentReading=false;captureProtectedDraft();status.textContent='Anexo(s) pronto(s). Salve o cadastro para gravar.';
 }catch(error){status.textContent=error.message;}finally{debtAttachmentReading=false;input.disabled=false;input.value='';saveButton.disabled=false;}
@@ -913,7 +913,7 @@ if(current==='📋 Prontuário consulente radiestesia'){$('view').replaceChildre
 if(current==="📂 Exercícios das camarinhas"){
 const sectionKey=current;
 const folderNames=["1 - Camarinha","2 - Camarinha","3 - Camarinha","4 - Camarinha","5 - Camarinha","6 - Camarinha 3 orixás","7 - Camarinha 3 orixás","8 - Camarinha 3 orixás","9 - Camarinha orixá do corpo + Ifá + consagração","10 - Ogam"];
-$('view').innerHTML='<div class="card"><h2>📂 Exercícios das camarinhas</h2><p class="muted">Administrador: abra uma pasta para incluir fotos e arquivos e definir os médiuns autorizados. Os anexos são enviados automaticamente. Se a conexão falhar, o envio será tentado novamente. Confira o resultado no Acesso seguro.</p><p class="muted">Storage privado: até 50 MB por arquivo.</p><div id="camarinha-exercises-folders"></div></div>';
+$('view').innerHTML='<div class="card"><h2>📂 Exercícios das camarinhas</h2><p class="muted">Administrador: abra uma pasta para incluir fotos e arquivos e definir os médiuns autorizados. Os anexos são enviados automaticamente. Se a conexão falhar, o envio será tentado novamente. Confira o resultado no Acesso seguro.</p><p class="muted">Storage privado: até 500 MB por arquivo.</p><div id="camarinha-exercises-folders"></div></div>';
 const host=$('camarinha-exercises-folders');
 folderNames.forEach((name,index)=>{
  const folder=String(index+1),box=document.createElement('details');box.className='card';
@@ -959,7 +959,7 @@ folderNames.forEach((name,index)=>{
   photoButton.disabled=fileButton.disabled=true;window.GESTAO_UNSAVED_FORM=true;status.textContent='Preparando anexos…';
   let before=null,addedIds=[];
   try{
-   if(files.some(f=>f.size>50*1024*1024))throw Error('Escolha arquivos de até 50 MB cada.');
+   if(files.some(f=>f.size>500*1024*1024))throw Error('Escolha arquivos de até 500 MB cada.');
    const attachments=[];
    for(const f of files){status.textContent='Enviando e conferindo '+f.name+'…';attachments.push({nome:f.name,tamanho:f.size,url:await window.GESTAO_STORAGE_UPLOAD(f)});}
    const row={id:crypto.randomUUID(),pasta:folder,titulo:name,anexos:attachments,updatedAt:new Date().toISOString()};
@@ -1061,7 +1061,7 @@ let draft=[],busy=false;
 const form=$('history-form'), add=$('history-add');
 function drawAttachments(){const el=$('history-attachments');el.innerHTML=draft.map((f,i)=>'<div>'+debtAttachmentLinks([f])+'<button type="button" data-history-remove="'+i+'">Excluir anexo</button></div>').join('');el.querySelectorAll('[data-history-remove]').forEach(b=>b.onclick=()=>{if(busy)return;draft.splice(Number(b.dataset.historyRemove),1);drawAttachments();feedback.textContent='Salve a história para confirmar a exclusão.';});}
 function lock(value){busy=value;form.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=value);add.disabled=value;}
-async function attach(e){const input=e.target,files=[...input.files];if(!files.length||busy)return;lock(true);feedback.textContent='Enviando anexos à nuvem…';try{if(files.some(f=>f.size>50*1024*1024))throw Error('Limite de 50 MB por arquivo.');for(const file of files){const url=await window.GESTAO_STORAGE_UPLOAD(file);draft.push({nome:file.name,tamanho:file.size,url});}feedback.textContent='Anexos enviados. Salve a história para confirmar.';}catch(err){feedback.textContent='Falha no envio: '+err.message;}finally{input.value='';lock(false);drawAttachments();}}
+async function attach(e){const input=e.target,files=[...input.files];if(!files.length||busy)return;lock(true);feedback.textContent='Enviando anexos à nuvem…';try{if(files.some(f=>f.size>500*1024*1024))throw Error('Limite de 500 MB por arquivo.');for(const file of files){const url=await window.GESTAO_STORAGE_UPLOAD(file);draft.push({nome:file.name,tamanho:file.size,url});}feedback.textContent='Anexos enviados. Salve a história para confirmar.';}catch(err){feedback.textContent='Falha no envio: '+err.message;}finally{input.value='';lock(false);drawAttachments();}}
 $('history-photo-btn').onclick=()=>$('history-photo').click();$('history-file-btn').onclick=()=>$('history-file').click();$('history-photo').onchange=attach;$('history-file').onchange=attach;
 function choose(row){draft=Array.isArray(row?.anexos)?[...row.anexos]:[];drawAttachments();selected=row?.id||null;title.value=row?.titulo||'';body.value=row?.texto||'';feedback.textContent='';}
 function canSwitch(){const old=entries().find(x=>x.id===selected);if(busy)return false;return (JSON.stringify(draft)===JSON.stringify(old?.anexos||[])&&title.value===(old?.titulo||'')&&body.value===(old?.texto||''))||confirm('Descartar alterações não salvas?');}
@@ -1081,7 +1081,7 @@ let draft=[],busy=false;
 const form=$('history-form'), add=$('history-add');
 function drawAttachments(){const el=$('history-attachments');el.innerHTML=draft.map((f,i)=>'<div>'+debtAttachmentLinks([f])+'<button type="button" data-history-remove="'+i+'">Excluir anexo</button></div>').join('');el.querySelectorAll('[data-history-remove]').forEach(b=>b.onclick=()=>{if(busy)return;draft.splice(Number(b.dataset.historyRemove),1);drawAttachments();feedback.textContent='Salve a história para confirmar a exclusão.';});}
 function lock(value){busy=value;form.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=value);add.disabled=value;}
-async function attach(e){const input=e.target,files=[...input.files];if(!files.length||busy)return;lock(true);feedback.textContent='Enviando anexos à nuvem…';try{if(files.some(f=>f.size>(f.type.startsWith('video/')?500:50)*1024*1024))throw Error('Limite de 500 MB para vídeos e 50 MB para outros arquivos.');for(const file of files){const url=await window.GESTAO_STORAGE_UPLOAD(file);draft.push({nome:file.name,tamanho:file.size,url});}feedback.textContent='Anexos enviados. Salve a história para confirmar.';}catch(err){feedback.textContent='Falha no envio: '+err.message;}finally{input.value='';lock(false);drawAttachments();}}
+async function attach(e){const input=e.target,files=[...input.files];if(!files.length||busy)return;lock(true);feedback.textContent='Enviando anexos à nuvem…';try{if(files.some(f=>f.size>500*1024*1024))throw Error('Limite de 500 MB por arquivo.');for(const file of files){const url=await window.GESTAO_STORAGE_UPLOAD(file);draft.push({nome:file.name,tamanho:file.size,url});}feedback.textContent='Anexos enviados. Salve a história para confirmar.';}catch(err){feedback.textContent='Falha no envio: '+err.message;}finally{input.value='';lock(false);drawAttachments();}}
 $('history-photo-btn').onclick=()=>$('history-photo').click();$('history-file-btn').onclick=()=>$('history-file').click();$('history-video-btn').onclick=()=>$('history-video').click();$('history-video').onchange=attach;$('history-photo').onchange=attach;$('history-file').onchange=attach;
 function choose(row){draft=Array.isArray(row?.anexos)?[...row.anexos]:[];drawAttachments();selected=row?.id||null;title.value=row?.titulo||'';body.value=row?.texto||'';feedback.textContent='';}
 function canSwitch(){const old=entries().find(x=>x.id===selected);if(busy)return false;return (JSON.stringify(draft)===JSON.stringify(old?.anexos||[])&&title.value===(old?.titulo||'')&&body.value===(old?.texto||''))||confirm('Descartar alterações não salvas?');}
@@ -1102,7 +1102,7 @@ let draft=[],busy=false;
 const form=$('history-form'), add=$('history-add');
 function drawAttachments(){const el=$('history-attachments');el.innerHTML=draft.map((f,i)=>'<div>'+debtAttachmentLinks([f])+'<button type="button" data-history-remove="'+i+'">Excluir anexo</button></div>').join('');el.querySelectorAll('[data-history-remove]').forEach(b=>b.onclick=()=>{if(busy)return;draft.splice(Number(b.dataset.historyRemove),1);drawAttachments();feedback.textContent='Salve a história para confirmar a exclusão.';});}
 function lock(value){busy=value;form.querySelectorAll('button,input,textarea,select').forEach(el=>el.disabled=value);add.disabled=value;}
-async function attach(e){const input=e.target,files=[...input.files];if(!files.length||busy)return;lock(true);feedback.textContent='Enviando anexos à nuvem…';try{if(files.some(f=>f.size>(f.type.startsWith('video/')?500:50)*1024*1024))throw Error('Limite de 500 MB para vídeos e 50 MB para outros arquivos.');for(const file of files){const url=await window.GESTAO_STORAGE_UPLOAD(file);draft.push({nome:file.name,tamanho:file.size,url});}feedback.textContent='Anexos enviados. Salve a história para confirmar.';}catch(err){feedback.textContent='Falha no envio: '+err.message;}finally{input.value='';lock(false);drawAttachments();}}
+async function attach(e){const input=e.target,files=[...input.files];if(!files.length||busy)return;lock(true);feedback.textContent='Enviando anexos à nuvem…';try{if(files.some(f=>f.size>500*1024*1024))throw Error('Limite de 500 MB por arquivo.');for(const file of files){const url=await window.GESTAO_STORAGE_UPLOAD(file);draft.push({nome:file.name,tamanho:file.size,url});}feedback.textContent='Anexos enviados. Salve a história para confirmar.';}catch(err){feedback.textContent='Falha no envio: '+err.message;}finally{input.value='';lock(false);drawAttachments();}}
 $('history-photo-btn').onclick=()=>$('history-photo').click();$('history-file-btn').onclick=()=>$('history-file').click();$('history-video-btn').onclick=()=>$('history-video').click();$('history-video').onchange=attach;$('history-photo').onchange=attach;$('history-file').onchange=attach;
 function choose(row){access.value=['all','selected'].includes(row?.herbAccess)?row.herbAccess:'admin';checks().forEach(x=>x.checked=(row?.herbMembers||[]).includes(x.value));access.onchange();draft=Array.isArray(row?.anexos)?[...row.anexos]:[];drawAttachments();selected=row?.id||null;title.value=row?.titulo||'';body.value=row?.texto||'';feedback.textContent='';}
 function canSwitch(){const old=entries().find(x=>x.id===selected);if(busy)return false;return (access.value===(old?.herbAccess||'admin')&&JSON.stringify(chosen().sort())===JSON.stringify([...(old?.herbMembers||[])].sort())&&JSON.stringify(draft)===JSON.stringify(old?.anexos||[])&&title.value===(old?.titulo||'')&&body.value===(old?.texto||''))||confirm('Descartar alterações não salvas?');}
@@ -1620,7 +1620,7 @@ window.GESTAO_STORAGE_OPEN=async source=>{
 };
 window.GESTAO_STORAGE_UPLOAD=async file=>{
  if(role!=='admin'||desktopAdmin)throw Error('Somente o administrador pode enviar arquivos.');
- if(file.size>(file.type.startsWith('video/')?500:50)*1024*1024)throw Error('Limite de 500 MB para vídeos e 50 MB para outros arquivos.');
+ if(file.size>500*1024*1024)throw Error('Limite de 500 MB por arquivo.');
  const digest=await storageHash(file),path='sha256/'+digest;
  let result=await storageBucket.download(path);
  if(result.error||!result.data){const sent=await storageBucket.upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});result=await storageBucket.download(path);if(result.error||!result.data)throw Error(sent.error?.message||result.error?.message||'Não foi possível confirmar o arquivo na nuvem.');}
