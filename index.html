@@ -306,6 +306,7 @@ const configs={
 '🪘 A história do atabaque':[['titulo','Título'],['texto','Texto editável','textarea']],
 '🃏 Como jogar cartas – Búzios – Outros':[['titulo','Título'],['texto','Texto editável','textarea']],
 '✨ Ambientes energéticos':[['titulo','Título'],['texto','Texto editável','textarea']],
+'🛡️ Defesa psíquica':[['titulo','Título'],['texto','Texto editável','textarea']],
 '📝 Trabalhos consulente':[['nome','Nome do consulente'],['telefone','Telefone do consulente','tel'],['tratamento','Qual tipo de tratamento'],['valorTrabalho','Valor do trabalho (R$)','number'],['semanas','Previsão do trabalho em semanas','number'],['inicio','Data de início dos trabalhos','date'],['previsaoEncerramento','Previsão de encerramento do trabalho','date'],['termino','Data do término do trabalho','date'],['anotacoes','Anotações','textarea']],
 '📅 Datas comemorativas':[['nome','Nome'],['data','Data','date']],
 '📋 Prontuário consulente radiestesia':[['numeroProntuario','Nº do prontuário'],['nome','Nome completo'],['dataNascimento','Data de nascimento','date'],['idade','Idade','number'],['telefone','Telefone / WhatsApp','tel'],['cidadeEstado','Cidade / Estado'],['endereco','Endereço'],['dataCadastro','Data do cadastro','date'],['responsavel','Responsável (quando necessário)'],['inicioTratamento','Data de início do tratamento','date'],['motivo','Motivo da procura','textarea'],['objetivo','Objetivo do acompanhamento','textarea'],['queixas','Queixas relatadas','textarea'],['observacoesImportantes','Observações importantes','textarea'],['frequenciaEnergetica','Frequência energética'],['padraoVibracional','Padrão vibracional'],['escala','Escala utilizada'],['estadoInicial','Estado energético inicial'],['chakrasAvaliados','Chakras avaliados','textarea'],['chakrasDesequilibrio','Chakras considerados em desequilíbrio','textarea'],['campoAurico','Campo áurico'],['bloqueios','Bloqueios energéticos identificados','textarea'],['observacoesTerapeuta','Observações do terapeuta','textarea'],['tecnica','Técnica radiestésica utilizada'],['graficos','Gráficos radiestésicos utilizados','textarea'],['frequenciaAtendimentos','Frequência dos atendimentos'],['duracao','Previsão de duração'],['proximaAvaliacao','Data da próxima avaliação','date'],['terapeuta','Responsável pelo atendimento'],['situacao','Situação do acompanhamento','followup'],['encerramento','Data do encerramento','date'],['resumoFinal','Resumo final do acompanhamento','textarea'],['assinatura','Assinatura / nome do responsável']],
@@ -898,7 +899,7 @@ document.documentElement.classList.toggle('gestao-dashboard-home',home);
 const available=sections.filter(s=>s!==sections[0]&&s!=='🗓️ Mensalidades'&&s!=='🎥 Videoaulas');
 const groups=[
 ['Administração',/Médiuns|cadastro de médiuns|Financeiro|Inadimplências|Doações|Negócios|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas/],
-['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|sítios vibratórios|Chamada dos orixás|Ervas dos Orixás|Cor das velas|Características dos Orixás|Estudos|Pontos riscados|história do atabaque|Como jogar cartas|Ambientes energéticos/],
+['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|sítios vibratórios|Chamada dos orixás|Ervas dos Orixás|Cor das velas|Características dos Orixás|Estudos|Pontos riscados|história do atabaque|Como jogar cartas|Ambientes energéticos|Defesa psíquica/],
 ['Atividades espirituais',/Axés|axé para|Camarinhas|camarinhas|Palestras/],
 ['Atendimentos e outros módulos',/./]];
 const tile=s=>'<button type="button" data-tab="'+esc(s)+'" aria-current="'+(s===current)+'"><span class="dash-icon" aria-hidden="true">'+esc(sectionLabel(s).split(' ')[0])+'</span><span>'+esc(sectionLabel(s).split(' ').slice(1).join(' '))+'</span></button>';
@@ -1091,7 +1092,7 @@ $('history-add').onclick=()=>{if(canSwitch()){choose(null);title.focus();}};
 $('history-form').onsubmit=async e=>{e.preventDefault();if(busy)return;const texto=body.value,titulo=title.value.trim();if(!texto.trim()&&!draft.length){feedback.textContent='Digite a história antes de salvar.';return;}const old=entries(),id=selected||('historia-atabaque-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)));const row={...(old.find(x=>x.id===id)||{}),id,titulo,texto,anexos:[...draft],updatedAt:new Date().toISOString()};lock(true);data[tab]=old.some(x=>x.id===id)?old.map(x=>x.id===id?{...x,...row}:x):[...old,row];try{save();await verifySavedRow(tab,row);window.dispatchEvent(new Event('gestao-dados-salvos'));selected=id;title.value=titulo;list();feedback.textContent='Texto salvo neste aparelho. Confira a confirmação da nuvem.';}catch(err){data[tab]=old;feedback.textContent='Não foi possível salvar: '+err.message;}finally{lock(false);}};
 return;
 }
-if(["🃏 Como jogar cartas – Búzios – Outros","✨ Ambientes energéticos"].includes(current)){
+if(["🃏 Como jogar cartas – Búzios – Outros","✨ Ambientes energéticos","🛡️ Defesa psíquica"].includes(current)){
 const tab=current;
 const entries=()=>Array.isArray(data[tab])?data[tab]:[];
 let selected=entries()[0]?.id||null;
@@ -1834,6 +1835,7 @@ ervasOrixas:arr('🌿 Ervas dos Orixás').filter(r=>r.herbAccess==='all'||(r.her
 coresVelas:shared('🕯️ Cor das velas e seu significado',['titulo','texto','anexos']),
 jogosOraculares:arr('🃏 Como jogar cartas – Búzios – Outros').filter(r=>r.herbAccess==='all'||(r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id)))).map(r=>pick(r,['titulo','texto','anexos'])),
 ambientesEnergeticos:arr('✨ Ambientes energéticos').filter(r=>r.herbAccess==='all'||(r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id)))).map(r=>pick(r,['titulo','texto','anexos'])),
+defesaPsiquica:arr('🛡️ Defesa psíquica').filter(r=>r.herbAccess==='all'||(r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id)))).map(r=>pick(r,['titulo','texto','anexos'])),
 comunicados:shared('📢 Comunicados',['data','titulo','mensagem','anexos']),
 estudos:shared('🎓 Estudos',['tipo','titulo','link','anexos']),
 videoaulas:shared('🎥 Videoaulas',['titulo','link','descricao']),
@@ -2127,6 +2129,7 @@ recordsPanel('ervasOrixas','🌿 Ervas dos Orixás',[['titulo','Título'],['text
 recordsPanel('coresVelas','🕯️ Cor das velas e seu significado',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 recordsPanel('jogosOraculares','🃏 Como jogar cartas – Búzios – Outros',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 recordsPanel('ambientesEnergeticos','✨ Ambientes energéticos',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
+recordsPanel('defesaPsiquica','🛡️ Defesa psíquica',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 recordsPanel('pontosOrixas','🌿 Pontos riscados dos meus orixás',[['orixa','Orixá'],['imagem','Ponto riscado','image'],['significado','Significado do ponto']]);
 const datesPanel=panel('📅 Datas comemorativas');
 const inaugurationBanner=document.createElement('div');inaugurationBanner.className='temple-inauguration';inaugurationBanner.textContent='Inauguração do Templo Xangô — 13/06/2025';datesPanel.insertBefore(inaugurationBanner,datesPanel.children[1]||null);
