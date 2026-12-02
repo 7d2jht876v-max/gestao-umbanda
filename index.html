@@ -913,7 +913,7 @@ if(current==='📋 Prontuário consulente radiestesia'){$('view').replaceChildre
 if(current==="📂 Exercícios das camarinhas"){
 const sectionKey=current;
 const folderNames=["1 - Camarinha","2 - Camarinha","3 - Camarinha","4 - Camarinha","5 - Camarinha","6 - Camarinha 3 orixás","7 - Camarinha 3 orixás","8 - Camarinha 3 orixás","9 - Camarinha orixá do corpo + Ifá + consagração","10 - Ogam"];
-$('view').innerHTML='<div class="card"><h2>📂 Exercícios das camarinhas</h2><p class="muted">Uso exclusivo do administrador. Abra uma pasta para incluir fotos e arquivos. Os anexos são enviados automaticamente. Se a conexão falhar, o envio será tentado novamente. Confira o resultado no Acesso seguro.</p><p class="muted">Storage privado: até 50 MB por arquivo.</p><div id="camarinha-exercises-folders"></div></div>';
+$('view').innerHTML='<div class="card"><h2>📂 Exercícios das camarinhas</h2><p class="muted">Administrador: abra uma pasta para incluir fotos e arquivos e definir os médiuns autorizados. Os anexos são enviados automaticamente. Se a conexão falhar, o envio será tentado novamente. Confira o resultado no Acesso seguro.</p><p class="muted">Storage privado: até 50 MB por arquivo.</p><div id="camarinha-exercises-folders"></div></div>';
 const host=$('camarinha-exercises-folders');
 folderNames.forEach((name,index)=>{
  const folder=String(index+1),box=document.createElement('details');box.className='card';
@@ -971,7 +971,20 @@ folderNames.forEach((name,index)=>{
    status.textContent='Não foi possível anexar: '+error.message;
   }finally{input.value='';photoButton.disabled=fileButton.disabled=false;window.GESTAO_UNSAVED_FORM=false;if(addedIds.length)window.dispatchEvent(new Event('gestao-dados-salvos'));}
  };
- photo.onchange=attach;file.onchange=attach;box.append(summary,buttons,photo,file,status,list);host.append(box);draw();
+ const access=document.createElement('details');access.className='card';
+ const accessTitle=document.createElement('summary');accessTitle.textContent='👥 Liberar pasta completa por médium';access.append(accessTitle);
+ const permissionKey='_camarinha_folder_access';
+ const oldAccess=()=> (Array.isArray(data[permissionKey])?data[permissionKey]:[]).find(r=>r.id==='folder-'+folder);
+ const selected=new Set((oldAccess()?.members||[]).map(String));
+ const checks=[];
+ const all=document.createElement('button');all.type='button';all.textContent='Marcar / desmarcar todos';access.append(all);
+ for(const m of (data['👥 Médiuns']||[]).filter(m=>m.id!=null&&String(m.email||'').trim()).sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR'))){
+ const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 0';
+ const cb=document.createElement('input');cb.type='checkbox';cb.value=String(m.id);cb.checked=selected.has(cb.value);cb.style.cssText='width:22px;height:22px;flex:none';checks.push(cb);label.append(cb,document.createTextNode(m.nome||''));access.append(label);}
+ all.onclick=()=>{const checked=!checks.every(c=>c.checked);checks.forEach(c=>c.checked=checked);};
+ const apply=document.createElement('button');apply.type='button';apply.textContent='Salvar liberação da pasta';const feedback=document.createElement('p');feedback.setAttribute('role','status');access.append(apply,feedback);
+ apply.onclick=async()=>{apply.disabled=true;const old=data[permissionKey];const row={id:'folder-'+folder,pasta:folder,members:checks.filter(c=>c.checked).map(c=>c.value),updatedAt:new Date().toISOString()};try{data[permissionKey]=(Array.isArray(old)?old:[]).filter(r=>r.id!==row.id).concat(row);save();await verifySavedRow(permissionKey,row);feedback.textContent='Liberação salva neste aparelho. Sincronize e publique os dados individuais dos médiuns para efetivar a autorização ou revogação.';}catch(e){if(old===undefined)delete data[permissionKey];else data[permissionKey]=old;save();feedback.textContent='Falha ao salvar: '+e.message;}finally{apply.disabled=false;}};
+ photo.onchange=attach;file.onchange=attach;box.append(summary,access,buttons,photo,file,status,list);host.append(box);draw();
 });
 return;
 }
@@ -1818,6 +1831,7 @@ const own=row=>!!name&&norm(row.medium)===name;
 const pick=(row,keys)=>Object.fromEntries(keys.filter(k=>row[k]!==undefined).map(k=>[k,row[k]]));
 const shared=(tab,keys)=>arr(tab).map(r=>pick(r,keys));
 return {
+exerciciosCamarinhas:(()=>{const allowed=new Set(arr('_camarinha_folder_access').filter(r=>m.id!=null&&Array.isArray(r.members)&&r.members.includes(String(m.id))).map(r=>String(r.pasta)));return arr('📂 Exercícios das camarinhas').filter(r=>allowed.has(String(r.pasta))).map(r=>pick(r,['pasta','titulo','anexos']));})(),
 resumoFinanceiro:dashboardFinanceSourceRows(source,localStorage,localKey).filter(own),
 camarinhasResumo:(()=>{const statusKey=localKey+'_financeiro_extra_status_v1',paymentsKey=localKey+'_camarinha_pagamentos_v1';let statuses={},payments={};try{statuses=JSON.parse(localStorage.getItem(statusKey)||'{}')||{}}catch(e){}try{payments=JSON.parse(localStorage.getItem(paymentsKey)||'{}')||{}}catch(e){}return Array.from({length:9},(_,i)=>{const label='Camarinha '+(i+1),id=name+'|Camarinha|'+label,base=Math.max(0,Math.round((Number(statuses['valor|'+id])||0)*100)),list=Array.isArray(payments[id])?payments[id]:[],paid=list.reduce((n,p)=>n+(Number.isFinite(Number(p.cents))?Math.max(0,Number(p.cents)):0),0);const received=paid>0?Math.min(base,paid):statuses[id]==='Pago'?base:0;return {nome:label,valor:base/100,pago:received/100,pendente:(base-received)/100,status:base>0&&received===base?'Pago':'Pendente'};});})(),
 inadimplencias:arr('📋 Inadimplências').filter(row=>!!name&&norm(row.nome)===name).map(row=>pick(row,['mensalidade','loja','camarinha','sessaoExu','sessaoEspecial'])),
@@ -2095,6 +2109,7 @@ agendaItems.set(written.entry_id,written.dados);drawAgenda();fillAgenda(written.
 }catch(err){agendaFeedback.textContent='Não foi possível salvar: '+errorText(err);}
 finally{saveAgenda.disabled=false;newAgenda.disabled=false;}
 };
+if(Array.isArray(d.exerciciosCamarinhas)&&d.exerciciosCamarinhas.length)recordsPanel('exerciciosCamarinhas','📂 Exercícios das camarinhas',[['titulo','Pasta'],['anexos','Arquivos','attachments']]);
 recordsPanel('comunicados','📢 Comunicados',[['data','Data'],['titulo','Título'],['mensagem','Mensagem'],['anexos','Arquivos e fotos','attachments']]);
 recordsPanel('estudos','🎓 Estudos',[['tipo','Tipo'],['titulo','Título'],['link','Abrir material','link'],['anexos','Fotos e arquivos','attachments']]);
 recordsPanel('axes','🌿 Axés guardiões',[['titulo','Axé'],['papelCor','Papel cor'],['bebida','Bebida'],['materiais','Materiais'],['comoPreparar','Como preparar']]);
