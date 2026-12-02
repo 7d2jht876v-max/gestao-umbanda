@@ -603,9 +603,9 @@ function bindWorkCurrency(input){input.type='text';input.inputMode='decimal';inp
 function workPaymentRows(payments=[]){
 const box=$('work-payment-list');if(!box)return;box.replaceChildren();
 const add=(payment={})=>{const row=document.createElement('div');row.className='work-payment-row';row.style.cssText='border:1px solid #cbded4;border-radius:10px;padding:12px;margin:10px 0';
-row.innerHTML='<label>Valor pago (R$)<input type="text" inputmode="decimal" placeholder="R$ 0,00" data-payment-value></label><label>Data do pagamento<input type="date" data-payment-date></label><button type="button" style="margin-top:10px;background:#9e3c3c">Remover pagamento</button>';
+row.innerHTML='<label>Valor pago (R$)<input type="text" inputmode="decimal" placeholder="R$ 0,00" data-payment-value></label><label>Data do pagamento<input type="date" data-payment-date></label><button type="button" style="margin-top:10px;background:#9e3c3c">Remover pagamento</button><h3 style="margin-top:18px">Parcial da troca de roupa</h3><label>Data<input type="date" data-roupa-date></label><label>Quantas semanas já passaram<input type="number" min="0" step="1" data-roupa-passed></label><label>Quantas semanas faltam<input type="number" min="0" step="1" data-roupa-remaining></label><label>Observações<textarea rows="4" data-roupa-notes placeholder="Escrever informações sobre a troca de roupa..."></textarea></label>';
 row.querySelector('[data-payment-value]').value=payment.valor||'';row.querySelector('[data-payment-date]').value=payment.data||'';bindWorkCurrency(row.querySelector('[data-payment-value]'));
-row.querySelector('button').onclick=()=>{row.remove();window.GESTAO_UNSAVED_FORM=true;};box.append(row);};
+const roupa=payment.trocaRoupa||{};row.querySelector('[data-roupa-date]').value=roupa.data||'';row.querySelector('[data-roupa-passed]').value=roupa.semanasPassadas??'';row.querySelector('[data-roupa-remaining]').value=roupa.semanasFaltam??'';row.querySelector('[data-roupa-notes]').value=roupa.observacoes||'';row.addEventListener('input',()=>{window.GESTAO_UNSAVED_FORM=true;});row.querySelector('button').onclick=()=>{row.remove();window.GESTAO_UNSAVED_FORM=true;};box.append(row);};
 payments.forEach(add);if(!payments.length)add();$('work-payment-add').onclick=()=>{add();window.GESTAO_UNSAVED_FORM=true;};
 }
 function readWorkPayments(){
@@ -614,11 +614,12 @@ for(const [index,row] of [...$('work-payment-list').children].entries()){
 const valueField=row.querySelector('[data-payment-value]'),dateField=row.querySelector('[data-payment-date]');
 const raw=valueField.value.trim(),date=dateField.value.trim(),amount=workMoneyNumber(raw);
 valueField.removeAttribute('aria-invalid');dateField.removeAttribute('aria-invalid');
-if(!raw||Number.isFinite(amount)&&amount===0)continue;
+const trocaRoupa={data:row.querySelector('[data-roupa-date]').value,semanasPassadas:row.querySelector('[data-roupa-passed]').value,semanasFaltam:row.querySelector('[data-roupa-remaining]').value,observacoes:row.querySelector('[data-roupa-notes]').value};
+if(!raw||Number.isFinite(amount)&&amount===0){if(Object.values(trocaRoupa).some(v=>v!==''))payments.push({valor:'0.00',data:date,trocaRoupa});continue;}
 const fail=(field,message)=>{field.setAttribute('aria-invalid','true');field.style.borderColor='#bd2632';field.scrollIntoView({behavior:'smooth',block:'center'});field.focus({preventScroll:true});field.addEventListener('input',()=>{field.removeAttribute('aria-invalid');field.style.borderColor='';},{once:true});throw Error('Pagamento '+(index+1)+': '+message);};
 if(!Number.isFinite(amount)||amount<0)fail(valueField,'informe um valor válido em reais, como 1.000,00.');
 if(!/^\d{4}-\d{2}-\d{2}$/.test(date))fail(dateField,'informe a data deste pagamento ou remova a linha.');
-payments.push({valor:amount.toFixed(2),data:date});
+payments.push({valor:amount.toFixed(2),data:date,trocaRoupa});
 }
 return payments;
 }
@@ -1342,7 +1343,7 @@ businessMonthDraft={};const monthPanel=document.createElement('div');monthPanel.
 const note=document.createElement('p');note.className='muted';note.style.gridColumn='1/-1';note.textContent='Cadastre o faturamento de cada empresa por mês e ano. Use Editar para atualizar um lançamento salvo.';$('entry').prepend(note);
 }
 if(current==='📝 Trabalhos consulente'){
-const panel=document.createElement('div');panel.style.gridColumn='1/-1';panel.innerHTML='<h3>Pagamento</h3><div id="work-payment-list"></div><button type="button" id="work-payment-add">＋ Adicionar pagamento</button><p class="muted">Preencha o valor e a data de cada pagamento. Linhas sem valor são ignoradas. Use Salvar cadastro ou Salvar alterações para gravar.</p>';
+const panel=document.createElement('div');panel.style.gridColumn='1/-1';panel.innerHTML='<h3>Pagamento</h3><div id="work-payment-list"></div><button type="button" id="work-payment-add">＋ Adicionar pagamento</button><p class="muted">Preencha o valor e a data de cada pagamento. Linhas sem valor e sem acompanhamento são ignoradas. Use Salvar cadastro ou Salvar alterações para gravar.</p>';
 $('entry').querySelector('.actions').before(panel);workPaymentRows();bindWorkCurrency($('f_valorTrabalho'));
 const groups={};
 for(const x of data[current]||[]){const name=String(x.nome||'').trim();if(!name)continue;const key=name.toLocaleLowerCase('pt-BR');(groups[key]??=[]).push(x);}
