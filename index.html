@@ -2279,7 +2279,7 @@ if(sections[i]===summary||/mensalidades/i.test(title))financeItems.push(button);
 else (entries.find(entry=>entry.pattern.test(title))||extra).items.push(button);
 button.onclick=()=>{home.hidden=true;sub.hidden=true;back.hidden=false;financeTop.hidden=true;menuHeading.textContent=match?match[2]:title;original();sections[i].scrollIntoView({block:'start',behavior:'auto'});};
 });
-for(const entry of [...entries,extra]){if(!entry.items.length)continue;const tile=document.createElement('button');tile.type='button';makeTile(tile,entry.icon,entry.title);tile.onclick=()=>showCategory(entry);home.append(tile);}
+for(const entry of [...entries,extra]){if(!entry.items.length)continue;const tile=document.createElement('button');tile.type='button';makeTile(tile,entry.icon,entry.title);tile.onclick=()=>{if(entry.title==='Meu perfil'&&entry.items.length===1){entry.items[0].click();return;}showCategory(entry);};home.append(tile);}
 const monthly=financeItems.find(b=>b!==buttons[sections.indexOf(summary)]);
 if(monthly){const shortcut=document.createElement('button');shortcut.type='button';shortcut.textContent='Ver minhas mensalidades';shortcut.onclick=()=>monthly.click();summary.append(shortcut);}
 showHome();
