@@ -2268,7 +2268,7 @@ nav.replaceChildren(back,home,sub);nav.classList.add('mp-dashboard');
 const entries=categoryDefs.map(([icon,title,pattern])=>({icon,title,pattern,items:[]}));
 const extra={icon:'📁',title:'Outros conteúdos',items:[]};
 const financeItems=[];
-function makeTile(button,icon,label){button.classList.add('mp-tile');const glyph=document.createElement('span');glyph.className='mp-tile-icon';glyph.textContent=icon;glyph.setAttribute('aria-hidden','true');const name=document.createElement('span');name.textContent=label;button.replaceChildren(glyph,name);}
+function makeTile(button,icon,label){button.classList.add('mp-tile');const glyph=document.createElement('span');glyph.className='mp-tile-icon';if(label==='Orixás Templo Xangô'){glyph.innerHTML='<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M28 8h8v50h-8z" fill="#e9b94e" stroke="#442616" stroke-width="2"/><path d="M30 14C19 5 7 9 4 25c8-5 17-4 26 3zM34 14C45 5 57 9 60 25c-8-5-17-4-26 3z" fill="#d9d9d9" stroke="#442616" stroke-width="2"/><path d="M28 31h8v5h-8z" fill="#b52625"/></svg>';}else{glyph.textContent=icon;}glyph.setAttribute('aria-hidden','true');const name=document.createElement('span');name.textContent=label;button.replaceChildren(glyph,name);}
 function clearSelection(){sections.forEach((section,i)=>{section.hidden=true;buttons[i].setAttribute('aria-expanded','false');});}
 function showHome(){clearSelection();home.hidden=false;sub.hidden=true;back.hidden=true;financeTop.hidden=false;menuHeading.textContent='Minha área';}
 function showCategory(entry){clearSelection();home.hidden=true;sub.hidden=false;back.hidden=false;financeTop.hidden=true;menuHeading.textContent=entry.title;sub.replaceChildren(...entry.items);}
