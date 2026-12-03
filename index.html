@@ -902,9 +902,9 @@ document.documentElement.classList.toggle('gestao-dashboard-home',home);
 const available=sections.filter(s=>s!==sections[0]&&s!=='🗓️ Mensalidades'&&s!=='🎥 Videoaulas');
 const groups=[
 ['Administração',/Médiuns|cadastro de médiuns|Financeiro|Inadimplências|Doações|Negócios|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas/],
-['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|sítios vibratórios|Chamada dos orixás|Ervas dos Orixás|Cor das velas|Características dos Orixás|Estudos|Pontos riscados|história do atabaque|Como jogar cartas|Ambientes energéticos|Defesa psíquica|Biblioteca|Orixás Templo Xangô/],
+['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|sítios vibratórios|Chamada dos orixás|Ervas dos Orixás|Cor das velas|Características dos Orixás|Estudos|Pontos riscados|história do atabaque|Como jogar cartas|Ambientes energéticos|Defesa psíquica|Biblioteca/],
 ['Atividades espirituais',/Axés|axé para|Palestras/],
-['Camarinhas',/Camarinhas|camarinhas/],
+['Camarinhas',/Camarinhas|camarinhas|Orixás Templo Xangô/],
 ['Atendimentos e outros módulos',/./]];
 const tile=s=>'<button type="button" data-tab="'+esc(s)+'" aria-current="'+(s===current)+'"><span class="dash-icon" aria-hidden="true">'+esc(sectionLabel(s).split(' ')[0])+'</span><span>'+esc(sectionLabel(s).split(' ').slice(1).join(' '))+'</span></button>';
 const remaining=new Set(available);
