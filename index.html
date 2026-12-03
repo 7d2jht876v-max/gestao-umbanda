@@ -903,8 +903,9 @@ document.documentElement.classList.toggle('gestao-dashboard-home',home);
 const available=sections.filter(s=>s!==sections[0]&&s!=='🗓️ Mensalidades'&&s!=='🎥 Videoaulas');
 const groups=[
 ['Administração',/Médiuns|cadastro de médiuns|Financeiro|Inadimplências|Doações|Negócios|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas/],
-['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|sítios vibratórios|Chamada dos orixás|Cor das velas|Características dos Orixás|Estudos|Pontos riscados dos guardiões|história do atabaque|Como jogar cartas|Ambientes energéticos|Defesa psíquica|Biblioteca/],
-['Atividades espirituais',/^(?!.*Axés orixás).*?(?:Axés|axé para|Palestras)/],
+['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|sítios vibratórios|Chamada dos orixás|Cor das velas|Características dos Orixás|Estudos|história do atabaque|Como jogar cartas|Ambientes energéticos|Defesa psíquica|Biblioteca/],
+['Atividades espirituais',/Axés da semana|Palestras/],
+['Guardiões',/^(?:🌿 Axés$|.*Escala de axé para a mesa Exu|.*Pontos riscados dos guardiões)$/],
 ['Camarinhas',/Camarinhas|camarinhas|Orixás Templo Xangô|Axés orixás|Pontos riscados orixás|Ervas dos Orixás/],
 ['Atendimentos e outros módulos',/./]];
 const xangoIcon='<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M28 8h8v50h-8z" fill="#e9b94e" stroke="#442616" stroke-width="2"/><path d="M30 14C19 5 7 9 4 25c8-5 17-4 26 3zM34 14C45 5 57 9 60 25c-8-5-17-4-26 3z" fill="#d9d9d9" stroke="#442616" stroke-width="2"/><path d="M28 31h8v5h-8z" fill="#b52625"/></svg>';
