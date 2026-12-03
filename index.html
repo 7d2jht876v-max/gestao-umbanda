@@ -1949,7 +1949,7 @@ if(error){fail('Não foi possível carregar seu cadastro: '+errorText(error));re
 const pending=!rows?.length;
 const d=rows?.[0]?.dados||{},med=d.medium||{};
 if(pending){const warning=document.createElement('p');warning.className='notice';warning.textContent='Seu cadastro ainda não foi publicado. Peça ao administrador para publicar usando o mesmo e-mail da sua conta. As abas pessoais ficarão vazias até a publicação.';content.append(warning)}
-heading.textContent=med.nome||'Área do médium';heading.classList.add('mp-main-name');note.textContent='Área do médium • Templo Xangô';note.classList.add('mp-main-note');
+heading.textContent=med.nome||'Área do médium';heading.classList.add('mp-main-name');if(String(med.nomeIniciatico||'').trim()){const init=document.createElement('span');init.style.cssText='display:block;font-size:clamp(16px,3vw,21px);font-weight:600;margin-top:8px;color:#ffe45b';init.textContent='Nome iniciático: '+med.nomeIniciatico;heading.append(init);}note.textContent='Área do médium • Templo Xangô';note.classList.add('mp-main-note');
 const updated=document.createElement('p');updated.className='muted';
 const date=new Date(rows?.[0]?.atualizado_em||'');updated.textContent='Conta: '+user.email+(Number.isNaN(date.getTime())?'':' • Dados publicados em '+date.toLocaleString('pt-BR'));content.append(updated);
 const nav=document.createElement('div');nav.className='medium-nav';nav.setAttribute('aria-label','Minha área');content.append(nav);
