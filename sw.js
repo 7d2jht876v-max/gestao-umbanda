@@ -1,5 +1,5 @@
 /* Only public application assets are cached. User records remain in their existing storage. */
-const CACHE = 'gestao-shell-217-10-estudo-arquivos';
+const CACHE = 'gestao-shell-217-11-html-preview';
 const ROOT = new URL('./', self.location.href);
 const ASSETS = ['index.html','install.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','icons/icon-1024.png','supabase-config.js','baralho-cigano.html'];
 const ALLOWED = new Set(ASSETS.map(path => new URL(path, ROOT).pathname));
@@ -17,7 +17,7 @@ self.addEventListener('fetch', event => {
   const key = isHome ? new URL('index.html',ROOT).href : url.origin + url.pathname;
   event.respondWith((async () => {
     try {
-      const response = await fetch(event.request, {cache:'no-cache'});
+      const response = await fetch(event.request, {cache:'reload'});
       if(response.ok) {const cache = await caches.open(CACHE); await cache.put(key,response.clone()); return response;}
       return await caches.match(key) || response;
     } catch(error) {const cached = await caches.match(key); if(cached) return cached; throw error;}
