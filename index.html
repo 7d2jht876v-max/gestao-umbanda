@@ -2108,7 +2108,7 @@ function renderCompactFinance(target,paid,pending,upcoming,camarinha){
 target.replaceChildren();
 const h=document.createElement('h4');h.textContent='💰 Meu financeiro • '+yearSelect.value;target.append(h);
 const grid=document.createElement('div');grid.className='mp-finance-cards';
-for(const [label,value,kind] of [['Pago (sem camarinhas)',paid,'paid'],['Pendente',pending,'pending'],['A vencer / sem confirmação',upcoming,'upcoming'],['Camarinhas — falta quitar',camarinha,'pending']]){
+for(const [label,value,kind] of [['Pendente',pending,'pending'],['A vencer / sem confirmação',upcoming,'upcoming'],['Camarinhas — falta quitar',camarinha,'pending']]){
 const card=document.createElement('div');card.className='mp-money '+kind;const title=document.createElement('span');title.textContent=label;const amount=document.createElement('strong');amount.textContent=currency(value/100);card.append(title,amount);grid.append(card);}
 target.append(grid);
 if(pending===0&&upcoming===0&&camarinha===0&&!financeRows.length&&!ownCamarinhas.length){const note=document.createElement('p');note.textContent='Nenhum lançamento financeiro publicado.';target.append(note);}
@@ -2174,10 +2174,10 @@ for(const item of ownCamarinhas){const value=cents(item.valor),received=Math.min
 for(const row of rows){const value=cents(row.valor);const state=String(row.pagamento||row.status||'').trim().toLocaleLowerCase('pt-BR');if(state==='sim'||state==='pago'||state==='paga')paid+=value;else if(state==='não'||state==='nao'||state==='pendente')pending+=value;else upcoming+=value;}
 }
 const card=document.createElement('div');card.className='medium-finance-item';const title=document.createElement('strong');title.textContent=category;card.append(title);
-addLine(card,'Pago',currency(paid/100));if(category==='Camarinhas'){addLine(card,'Falta para quitar',currency((pending+upcoming)/100));totalCamarinhaBalance+=pending+upcoming;totalCamarinhaPaid+=paid;}else{addLine(card,'Pendente',currency(pending/100));addLine(card,'A vencer / sem confirmação',currency(upcoming/100));totalPending+=pending;totalUpcoming+=upcoming;}addLine(card,'Total',currency((paid+pending+upcoming)/100));financialGrid.append(card);
+if(category==='Camarinhas'){addLine(card,'Falta para quitar',currency((pending+upcoming)/100));totalCamarinhaBalance+=pending+upcoming;totalCamarinhaPaid+=paid;}else{addLine(card,'Pendente',currency(pending/100));addLine(card,'A vencer / sem confirmação',currency(upcoming/100));totalPending+=pending;totalUpcoming+=upcoming;}addLine(card,'Total',currency((paid+pending+upcoming)/100));financialGrid.append(card);
 if(category!=='Camarinhas')totalPaid+=paid;
 }
-addLine(totalsBox,'Total pago (sem camarinhas)',currency(totalPaid/100));addLine(totalsBox,'Total pendente',currency(totalPending/100));addLine(totalsBox,'Total a vencer / sem confirmação',currency(totalUpcoming/100));addLine(totalsBox,'Total geral (sem camarinhas)',currency((totalPaid+totalPending+totalUpcoming)/100));addLine(totalsBox,'Camarinhas — total pago',currency(totalCamarinhaPaid/100));addLine(totalsBox,'Camarinhas — falta para quitar',currency(totalCamarinhaBalance/100));addLine(totalsBox,'Camarinhas — total',currency((totalCamarinhaPaid+totalCamarinhaBalance)/100));
+addLine(totalsBox,'Total pendente',currency(totalPending/100));addLine(totalsBox,'Total a vencer / sem confirmação',currency(totalUpcoming/100));addLine(totalsBox,'Total geral (sem camarinhas)',currency((totalPaid+totalPending+totalUpcoming)/100));addLine(totalsBox,'Camarinhas — falta para quitar',currency(totalCamarinhaBalance/100));addLine(totalsBox,'Camarinhas — total',currency((totalCamarinhaPaid+totalCamarinhaBalance)/100));
 renderCompactFinance(financeTop,totalPaid,totalPending,totalUpcoming,totalCamarinhaBalance);
 }
 yearSelect.onchange=drawMyFinanceSummary;drawMyFinanceSummary();
