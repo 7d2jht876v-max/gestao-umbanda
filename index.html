@@ -772,8 +772,41 @@ document.addEventListener('click',async event=>{
   }else if(/\.docx$/i.test(name)){
    const mammoth=await gestaoLoadMammoth();
    const buffer=await (await fetch(url)).arrayBuffer();
-   const result=await mammoth.extractRawText({arrayBuffer:buffer});
-   viewer.textContent=result.value||'O documento não contém texto extraível.';
+   const result=await mammoth.convertToHtml({arrayBuffer:buffer},{
+    externalFileAccess:false,
+    convertImage:mammoth.images.imgElement(async image=>{
+     if(!/^image\/(?:png|jpeg|jpg|gif|webp|bmp)$/i.test(image.contentType))return {alt:'Imagem em formato não compatível com a prévia'};
+     return {src:'data:'+image.contentType+';base64,'+await image.read('base64')};
+    })
+   });
+   if(!viewer.isConnected)return;
+   const template=document.createElement('template');template.innerHTML=result.value;
+   const safeTags=new Set(['P','DIV','SPAN','H1','H2','H3','H4','H5','H6','STRONG','B','EM','I','U','S','DEL','SUB','SUP','BR','HR','UL','OL','LI','TABLE','THEAD','TBODY','TFOOT','TR','TD','TH','BLOCKQUOTE','PRE','CODE','IMG']);
+   const blocked=new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','SVG','MATH','FORM','LINK','META','BASE','TEMPLATE']);
+   function copyWordNode(node,parent){
+    if(node.nodeType===3){parent.append(document.createTextNode(node.textContent));return;}
+    if(node.nodeType!==1||blocked.has(node.tagName))return;
+    if(!safeTags.has(node.tagName)){for(const child of node.childNodes)copyWordNode(child,parent);return;}
+    const el=document.createElement(node.tagName.toLowerCase());
+    if(node.tagName==='IMG'){
+     const src=node.getAttribute('src')||'';
+     if(!/^data:image\/(?:png|jpeg|jpg|gif|webp|bmp);base64,[A-Za-z0-9+/=\s]+$/i.test(src)){
+      const note=document.createElement('p');note.textContent='Imagem não disponível na prévia. Consulte o arquivo original.';parent.append(note);return;
+     }
+     el.src=src;el.alt=node.getAttribute('alt')||'Imagem do documento';el.loading='lazy';el.style.cssText='display:block;max-width:100%;height:auto;margin:12px auto;object-fit:contain';
+    }
+    if(node.tagName==='TABLE')el.style.cssText='border-collapse:collapse;max-width:100%;width:100%';
+    if(node.tagName==='TD'||node.tagName==='TH'){
+     el.style.cssText='border:1px solid #cbded4;padding:6px;overflow-wrap:anywhere';
+     for(const attr of ['colspan','rowspan']){const n=Number(node.getAttribute(attr));if(Number.isInteger(n)&&n>0&&n<=100)el.setAttribute(attr,String(n));}
+    }
+    if(node.tagName==='P')el.style.margin='0 0 12px';
+    parent.append(el);for(const child of node.childNodes)copyWordNode(child,el);
+   }
+   viewer.textContent='';viewer.style.whiteSpace='normal';viewer.style.maxHeight='none';viewer.style.overflowX='auto';
+   for(const child of template.content.childNodes)copyWordNode(child,viewer);
+   if(!viewer.hasChildNodes())viewer.textContent='O documento não contém conteúdo visualizável.';
+   if(result.messages?.length){const note=document.createElement('p');note.className='muted';note.textContent='Alguns elementos do Word podem ter formatação diferente. O arquivo original permanece disponível.';viewer.append(note);}
   }else if(/\.pdf$/i.test(name)||/^data:application\/pdf/i.test(url)){
    await gestaoRenderPdf(viewer,url);
   }else if(/^data:image\//i.test(url)){
