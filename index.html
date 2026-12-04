@@ -811,6 +811,14 @@ document.addEventListener('click',async event=>{
    await gestaoRenderPdf(viewer,url);
   }else if(/^data:image\//i.test(url)){
    viewer.textContent='';const img=document.createElement('img');img.src=url;img.alt=name;img.style.maxWidth='100%';viewer.append(img);
+  }else if(/\.(html?|xhtml)$/i.test(name)||/^data:text\/html[;,]/i.test(url)){
+   const response=await fetch(url);if(!response.ok)throw Error('Não foi possível carregar o HTML ('+response.status+')');
+   const source=await response.text();if(!viewer.isConnected)return;
+   const frame=document.createElement('iframe');frame.setAttribute('sandbox','');frame.setAttribute('referrerpolicy','no-referrer');frame.title=name;
+   frame.style.cssText='display:block;width:100%;height:75vh;border:0;background:white;border-radius:6px';
+   const policy="default-src 'none'; img-src data: blob: https:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'";
+   frame.srcdoc='<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="'+policy+'"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html{overflow-wrap:anywhere}body{max-width:100%;margin:8px}img,svg{max-width:100%;height:auto}table{max-width:100%}</style></head><body>'+source+'</body></html>';
+   viewer.textContent='';viewer.style.cssText='margin:12px 0;max-height:none;overflow:hidden;min-width:0';viewer.append(frame);
   }else if(/\.(txt|csv|json|md)$/i.test(name)){
    viewer.textContent=await (await fetch(url)).text();
   }else{
