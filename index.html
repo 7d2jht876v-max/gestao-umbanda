@@ -689,6 +689,62 @@ return payments;
 
 
 let debtAttachmentDraft=[],debtAttachmentReading=false;
+function setupMediumDocumentsDashboard(allRows){
+const view=$('view'), listCard=$('medium-doc-list'), form=$('entry'), formCard=form.closest('.card');
+const panel=document.createElement('section');
+panel.className='card medium-doc-panel';
+const css=document.createElement('style');
+css.textContent=
+'.medium-doc-panel .mdoc-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 16px}'+
+'.medium-doc-panel .mdoc-stat{padding:12px;border-radius:12px;background:#704429;color:#fff;min-width:0;overflow-wrap:anywhere}'+
+'.medium-doc-panel .mdoc-stat strong{display:block;color:#ffdc00;font-size:1.6rem;line-height:1.2}'+
+'.medium-doc-panel .mdoc-search,.medium-doc-panel .mdoc-actions,#medium-doc-list .mdoc-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}'+
+'.medium-doc-panel .mdoc-search input{flex:1 1 175px;min-width:0;margin:0}'+
+'.medium-doc-panel button,#medium-doc-list button{margin:0;min-height:44px;white-space:normal}'+
+'#medium-doc-list .mdoc-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}'+
+'#medium-doc-list .mdoc-entry{min-width:0;border:1px solid #d7c2af;border-radius:12px;background:#fff;overflow-wrap:anywhere}'+
+'#medium-doc-list .mdoc-entry[open]{grid-column:1/-1}'+
+'#medium-doc-list .mdoc-entry summary{cursor:pointer;padding:12px;color:#704429;font-weight:700}'+
+'#medium-doc-list .mdoc-count{display:block;font-size:.88rem;font-weight:400;margin-top:4px;color:#725b47}'+
+'#medium-doc-list .mdoc-body{padding:0 12px 12px;min-width:0}'+
+'#medium-doc-list .debt-attachment-preview a,#medium-doc-list .debt-attachment-preview button{max-width:100%;white-space:normal;text-align:center}'+
+'@media(min-width:740px){#medium-doc-list .mdoc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}';
+const countFiles=row=>Array.isArray(row.anexosDebitos)?row.anexosDebitos.length:0;
+const totalFiles=allRows.reduce((sum,row)=>sum+countFiles(row),0);
+panel.innerHTML='<h2>Painel de documentos</h2><div class="mdoc-stats"><div class="mdoc-stat"><strong>'+allRows.length+'</strong>Cadastros</div><div class="mdoc-stat"><strong>'+totalFiles+'</strong>Arquivos anexados</div></div><label for="medium-doc-search">Buscar por nome do médium</label><div class="mdoc-search"><input id="medium-doc-search" type="search" placeholder="Digite o nome"><button id="medium-doc-clear" type="button">Limpar</button></div><p id="medium-doc-status" role="status" class="muted"></p><div class="mdoc-actions"><button id="medium-doc-form" type="button">Abrir formulário de cadastro</button></div>';
+panel.prepend(css);
+view.prepend(panel);
+panel.after(listCard);
+listCard.after(formCard);
+listCard.innerHTML='<h2>Documentos por médium</h2><div id="medium-doc-grid" class="mdoc-grid"></div>';
+const grid=$('medium-doc-grid'), search=$('medium-doc-search'), status=$('medium-doc-status');
+const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('pt-BR');
+const sorted=allRows.slice().sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR',{sensitivity:'base'}));
+const apply=()=>{
+ const query=normalize(search.value), rows=sorted.filter(row=>normalize(row.nome).includes(query));
+ status.textContent=query?(rows.length===1?'1 cadastro encontrado.':rows.length+' cadastros encontrados.'):'';
+ grid.replaceChildren();
+ if(!rows.length){grid.innerHTML=query?'<p class="muted">Nenhum cadastro corresponde à busca.</p>':'<p class="muted">Nenhum cadastro ainda.</p>';return;}
+ for(const row of rows){
+  const detail=document.createElement('details');
+  detail.className='mdoc-entry';
+  const count=countFiles(row);
+  detail.innerHTML='<summary>'+esc(row.nome||'Médium sem nome')+'<span class="mdoc-count">'+count+(count===1?' arquivo':' arquivos')+'</span></summary>';
+  detail.addEventListener('toggle',()=>{
+   if(!detail.open||detail.querySelector('.mdoc-body'))return;
+   const body=document.createElement('div');
+   body.className='mdoc-body';
+   body.innerHTML=(debtAttachmentLinks(row.anexosDebitos)||'<p class="muted">Nenhum arquivo disponível.</p>')+'<div class="mdoc-actions"><button type="button" data-edit="'+esc(row.id)+'">Editar cadastro</button><button type="button" class="danger" data-delete="'+esc(row.id)+'">Excluir cadastro</button></div>';
+   detail.append(body);
+  });
+  grid.append(detail);
+ }
+};
+search.oninput=e=>{e.stopPropagation();apply();};
+$('medium-doc-clear').onclick=()=>{search.value='';apply();search.focus();};
+$('medium-doc-form').onclick=()=>{formCard.scrollIntoView({behavior:'smooth',block:'start'});};
+apply();
+}
 function debtAttachmentLinks(files){
 return (Array.isArray(files)?files:[]).filter(f=>f&&typeof f.url==='string'&&(/^data:[a-z0-9.+\/-]+;base64,[A-Za-z0-9+/=]+$/i.test(f.url)||window.GESTAO_STORAGE_REF?.(f.url))).map(f=>{
 const name=esc(f.nome||'Arquivo dos débitos'),url=esc(f.url);
@@ -1397,7 +1453,7 @@ buttons.forEach(button=>button.disabled=false);
 if($('dashboard-refresh'))$('dashboard-refresh').onclick=refreshDashboardSums;
 if($('finance-sums-refresh'))$('finance-sums-refresh').onclick=refreshDashboardSums;const homeWeek=$('home-agenda-week');if(homeWeek)homeWeek.onchange=()=>{if(agendaWeekStart(homeWeek.value)){localStorage.setItem(agendaWeekStorageKey,homeWeek.value);render()}};$('view').querySelectorAll('[data-daily-id]').forEach(b=>b.onclick=()=>{const item=(data['📆 Agenda diária']||[]).find(x=>String(x.id)===b.dataset.dailyId);if(!item)return;const previous=item.realizada;item.realizada=b.dataset.dailyStatus;try{save();render();}catch(e){item.realizada=previous;alert('Não foi possível salvar a situação: '+e.message);}});$('view').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{if($('save-entry')?.dataset.saving==='true'||debtAttachmentReading)return;captureProtectedDraft();current=b.dataset.go;skipDraftCapture=true;render();window.scrollTo({top:0,behavior:'smooth'})});const weeklyCard=homeWeek?.closest('.card');const intro=nav.querySelector('.dash-intro');if(weeklyCard&&intro){weeklyCard.classList.add('admin-weekly-agenda');intro.after(weeklyCard);}return;
 }
-$('view').innerHTML=(current==='🎂 Aniversariantes do Templo'?birthdayMonthlySummary():'')+(current==='👥 Médiuns'?mediumFullSummaryPanel():'')+'<div class="card"'+(current==='💰 Financeiro'?' hidden':'')+'><h2>'+esc(sectionLabel(current))+'</h2><form id="entry" novalidate>'+fields.map(([k,label,type])=>(k==='orixaIniciado1'?'<h3 class="finance-heading">🌿 Orixás — iniciação</h3><p class="muted">Informe Sim ou Não para cada orixá.</p>':'')+(current==='📖 Características dos Orixás'?'<details class="orixa-box"><summary>'+esc(label.replace(' — características',''))+' <span class="orixa-hint">Toque para ler ou escrever</span></summary><div class="orixa-body"><label for="f_'+k+'">Características e anotações</label>'+control(k,type)+'<div class="orixa-actions"><button type="submit" class="orixa-save">Salvar</button><button type="button" class="orixa-close" onclick="this.closest(\'.orixa-box\').removeAttribute(\'open\')">Fechar leitura</button></div><p class="orixa-save-feedback" role="status" aria-live="polite"></p></div></details>':'<label for="f_'+k+'">'+esc(label)+'</label>'+control(k,type))).join('')+(current==='📅 Sessões'?sessionAttendanceForm():'')+'<div class="actions"><button type="submit" id="save-entry">'+(current==='📅 Sessões'?'Salvar sessão e presenças':current==='📖 Características dos Orixás'?'Salvar características':'Salvar cadastro')+'</button></div><p id="save-feedback" role="status" aria-live="polite"></p></form></div>'+(current==='🎓 Estudos'?'<div class="card"><h2>🎥 Videoaulas no Google Drive</h2><p>Abra a pasta compartilhada com os materiais de estudo.</p><a class="drive-link" href="https://drive.google.com/drive/folders/1pm3WiPbSlDL9pyxyfvGcfkg2ETBr0Xyj" target="_blank" rel="noopener noreferrer">Abrir pasta de videoaulas</a><p class="muted">O acesso aos vídeos depende das permissões configuradas no Google Drive.</p></div>':'')+(current==='💰 Financeiro'?'<p class="muted" style="text-align:center;font-weight:700">Financeiro por médium e mês • Versão 44</p>':'')+(current==='📖 Características dos Orixás'||current==='📅 Sessões'||(current==='💰 Financeiro'&&!data[current].length)?'':current==='📆 Agenda diária'?'<div class="card"><h2>📅 Selecionar semana</h2><label for="agenda-week">Semana para consultar</label><input id="agenda-week" type="week" style="width:100%;max-width:420px;padding:12px;font-size:16px"><button type="button" id="agenda-all" style="margin-top:10px">Mostrar todas as semanas</button><div id="agenda-week-results"></div></div>':'<div class="card"><h2>Cadastros ('+data[current].length+')</h2>'+records(fields)+'</div>')+(current==='👥 Médiuns'?financeiroPorMedium():'');
+$('view').innerHTML=(current==='🎂 Aniversariantes do Templo'?birthdayMonthlySummary():'')+(current==='👥 Médiuns'?mediumFullSummaryPanel():'')+'<div class="card"'+(current==='💰 Financeiro'?' hidden':'')+'><h2>'+esc(sectionLabel(current))+'</h2><form id="entry" novalidate>'+fields.map(([k,label,type])=>(k==='orixaIniciado1'?'<h3 class="finance-heading">🌿 Orixás — iniciação</h3><p class="muted">Informe Sim ou Não para cada orixá.</p>':'')+(current==='📖 Características dos Orixás'?'<details class="orixa-box"><summary>'+esc(label.replace(' — características',''))+' <span class="orixa-hint">Toque para ler ou escrever</span></summary><div class="orixa-body"><label for="f_'+k+'">Características e anotações</label>'+control(k,type)+'<div class="orixa-actions"><button type="submit" class="orixa-save">Salvar</button><button type="button" class="orixa-close" onclick="this.closest(\'.orixa-box\').removeAttribute(\'open\')">Fechar leitura</button></div><p class="orixa-save-feedback" role="status" aria-live="polite"></p></div></details>':'<label for="f_'+k+'">'+esc(label)+'</label>'+control(k,type))).join('')+(current==='📅 Sessões'?sessionAttendanceForm():'')+'<div class="actions"><button type="submit" id="save-entry">'+(current==='📅 Sessões'?'Salvar sessão e presenças':current==='📖 Características dos Orixás'?'Salvar características':'Salvar cadastro')+'</button></div><p id="save-feedback" role="status" aria-live="polite"></p></form></div>'+(current==='🎓 Estudos'?'<div class="card"><h2>🎥 Videoaulas no Google Drive</h2><p>Abra a pasta compartilhada com os materiais de estudo.</p><a class="drive-link" href="https://drive.google.com/drive/folders/1pm3WiPbSlDL9pyxyfvGcfkg2ETBr0Xyj" target="_blank" rel="noopener noreferrer">Abrir pasta de videoaulas</a><p class="muted">O acesso aos vídeos depende das permissões configuradas no Google Drive.</p></div>':'')+(current==='💰 Financeiro'?'<p class="muted" style="text-align:center;font-weight:700">Financeiro por médium e mês • Versão 44</p>':'')+(current==='📖 Características dos Orixás'||current==='📅 Sessões'||(current==='💰 Financeiro'&&!data[current].length)?'':current==='📆 Agenda diária'?'<div class="card"><h2>📅 Selecionar semana</h2><label for="agenda-week">Semana para consultar</label><input id="agenda-week" type="week" style="width:100%;max-width:420px;padding:12px;font-size:16px"><button type="button" id="agenda-all" style="margin-top:10px">Mostrar todas as semanas</button><div id="agenda-week-results"></div></div>':(current==='📎 Formulário de cadastro de médiuns'?'<div class="card" id="medium-doc-list"></div>':'<div class="card"><h2>Cadastros ('+data[current].length+')</h2>'+records(fields)+'</div>'))+(current==='👥 Médiuns'?financeiroPorMedium():'');
 
 
 if(current==='📅 Sessões'){
@@ -1482,17 +1538,11 @@ const apply=async release=>{if(busy||debtAttachmentReading||$('save-entry').data
 allow.onclick=()=>apply(true);deny.onclick=()=>apply(false);
 form.gestaoCamarinhaInit=()=>{selected=selector.value||window.GESTAO_CAMARINHA_SELECTED||'';selector.value=selected;selected=selector.value;window.GESTAO_CAMARINHA_SELECTED=selected;const editing=form.dataset.editId;const existing=editing&&(data['🕯️ Camarinhas']||[]).find(r=>String(r.id)===String(editing));if(!existing||norm(existing.medium)!==norm(selected)){clear();selector.value=selected;}draw();};
 }
-if(current==='📎 Formulário de cadastro de médiuns'){setupDebtAttachments();$('f_nome').required=true;$('debt-attachment-input').previousElementSibling.textContent='Anexar documentos e fotos';}
 if(current==='📎 Formulário de cadastro de médiuns'){
-const allRows=data[current]||[];
-const listCard=[...$('view').querySelectorAll('.card')].find(card=>card.querySelector('h2')?.textContent.startsWith('Cadastros ('));
-const panel=document.createElement('div');panel.className='card';
-panel.innerHTML='<h2>Filtrar por médium</h2><label for="medium-doc-search">Nome do médium</label><input id="medium-doc-search" type="search" placeholder="Digite o nome do médium"><button id="medium-doc-clear" type="button" style="margin-top:10px">Limpar filtro</button><p id="medium-doc-status" role="status" class="muted"></p>';
-listCard.before(panel);
-const search=$('medium-doc-search');
-const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleLowerCase('pt-BR');
-const apply=()=>{const query=normalize(search.value),rows=allRows.filter(row=>normalize(row.nome).includes(query));listCard.innerHTML='<h2>Cadastros ('+rows.length+')</h2>'+(rows.length?records(fields,rows):'<p class="muted">Nenhum médium encontrado com este nome.</p>');$('medium-doc-status').textContent=rows.length+' cadastro(s) encontrado(s).';};
-search.oninput=apply;$('medium-doc-clear').onclick=()=>{search.value='';apply();search.focus();};apply();
+setupDebtAttachments();
+$('f_nome').required=true;
+$('debt-attachment-input').previousElementSibling.textContent='Anexar documentos e fotos';
+setupMediumDocumentsDashboard(data[current]||[]);
 }
 
 if(current==='📋 Inadimplências'){
