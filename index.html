@@ -2574,6 +2574,55 @@ recordsPanel('camarinhas2027','📁 Camarinhas 2027',[['titulo','Título'],['tex
 recordsPanel('defesaPsiquica','🛡️ Defesa psíquica',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 recordsPanel('biblioteca','📚 Biblioteca',[['titulo','Nome do livro'],['anexos','Livro','attachments']]);
 recordsPanel('pontosOrixas','🌿 Pontos riscados dos meus orixás',[['orixa','Orixá'],['imagem','Ponto riscado','image'],['significado','Significado do ponto']]);
+const muralPanel=panel('📷 Mural de eventos');
+const muralButton=buttons[buttons.length-1],showMuralPanel=muralButton.onclick;
+const muralContent=document.createElement('div');muralPanel.append(muralContent);
+let muralLoading=false;
+async function loadMemberMural(){
+ if(muralLoading)return;
+ muralLoading=true;
+ muralContent.textContent='Carregando eventos…';
+ try{
+  const {data:catalog,error}=await accessTimeout(client.rpc('gestao_mural_eventos_consulta'),'carregar o mural');
+  if(!holder.isConnected)return;
+  if(error)throw error;
+  if(!catalog||!Array.isArray(catalog.eventos))throw Error('O acesso ao mural não pôde ser confirmado.');
+  muralPanel.querySelector('h3').textContent=String(catalog.titulo||'Mural de eventos');
+  muralContent.replaceChildren();
+  if(!catalog.eventos.length){muralContent.textContent='Nenhum evento publicado no momento.';return;}
+  for(const event of catalog.eventos){
+   const box=document.createElement('details');box.className='portal-entry';
+   const summary=document.createElement('summary');summary.style.cssText='cursor:pointer;font-weight:700;overflow-wrap:anywhere';
+   const files=(Array.isArray(event.arquivos)?event.arquivos:[]).filter(f=>window.GESTAO_STORAGE_REF?.(f?.url));
+   summary.textContent=String(event.titulo||'Evento')+' · '+files.length+(files.length===1?' arquivo':' arquivos');
+   box.append(summary);
+   box.addEventListener('toggle',()=>{
+    if(!box.open||box.children.length>1)return;
+    const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-top:12px';
+    if(!files.length)grid.textContent='Nenhum anexo neste evento.';
+    for(const f of files){
+     const card=document.createElement('article');card.className='debt-attachment-preview';card.style.cssText='min-width:0;border:1px solid #d7c2af;border-radius:10px;padding:10px;overflow-wrap:anywhere';
+     const name=String(f.nome||'Arquivo');
+     const photo=/^image\/(?:jpeg|png|gif|webp|avif|bmp)$/i.test(f.mime||'')||/\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(name);
+     if(photo&&Number(f.tamanho)<=12*1024*1024){
+      const img=document.createElement('img');img.src=f.url;img.alt=name;img.loading='lazy';img.style.cssText='display:block;width:100%;height:145px;object-fit:contain;border-radius:8px;background:#f6f1eb';card.append(img);
+     }
+     const title=document.createElement('p');title.textContent=name;card.append(title);
+     const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
+     const preview=document.createElement('button');preview.type='button';preview.dataset.previewInline='';preview.textContent='Visualizar';
+     preview.setAttribute('aria-label','Visualizar '+name);
+     const download=document.createElement('a');download.href=f.url;download.download=name;download.dataset.saveAttachment='';download.className='study-watch';download.textContent='Baixar original';
+     actions.append(preview,download);card.append(actions);grid.append(card);
+    }
+    box.append(grid);
+   });
+   muralContent.append(box);
+  }
+ }catch(error){
+  if(holder.isConnected){muralContent.textContent='Não foi possível carregar o mural. Tente novamente.';const retry=document.createElement('button');retry.type='button';retry.textContent='Recarregar mural';retry.onclick=()=>void loadMemberMural();muralContent.append(retry);}
+ }finally{muralLoading=false;}
+}
+muralButton.onclick=()=>{showMuralPanel();void loadMemberMural();};
 const datesPanel=panel('📅 Datas comemorativas');
 const inaugurationBanner=document.createElement('div');inaugurationBanner.className='temple-inauguration';inaugurationBanner.textContent='Inauguração do Templo Xangô — 13/06/2025';datesPanel.insertBefore(inaugurationBanner,datesPanel.children[1]||null);
 const datesNote=document.createElement('p');datesNote.textContent='Calendário de referência do Templo Xangô. As associações e datas variam entre tradições.';datesPanel.append(datesNote);
@@ -2591,7 +2640,8 @@ const categoryDefs=[
 ['📚','Estudos e biblioteca',/estudo|videoaulas|biblioteca|ética|história|perguntas|umbanda|atabaque|filosofia|características|velas|cartas|ambientes|defesa|baralho/i],
 ['🕯️','Camarinhas e orixás',/camarinhas|orixás templo|elementos|chamada dos orixás|ervas dos orixás|pontos riscados dos meus orixás/i],
 ['🌿','Axés e guardiões',/axés|escala de axé|guardiões/i],
-['📢','Comunicados',/notificações|comunicados|aniversariantes|datas comemorativas/i]
+['📢','Comunicados',/notificações|comunicados|aniversariantes|datas comemorativas/i],
+['📷','Mural de eventos',/^📷 Mural de eventos$/u]
 ];
 const menuHeading=document.createElement('h3');menuHeading.className='mp-menu-title';menuHeading.textContent='Minha área';content.insertBefore(menuHeading,nav);
 const home=document.createElement('div');home.className='mp-tile-grid';
@@ -2612,7 +2662,7 @@ if(sections[i]===summary||/mensalidades/i.test(title))financeItems.push(button);
 else (entries.find(entry=>entry.pattern.test(title))||extra).items.push(button);
 button.onclick=()=>{home.hidden=true;sub.hidden=true;back.hidden=false;financeTop.hidden=true;menuHeading.textContent=match?match[2]:title;original();sections[i].scrollIntoView({block:'start',behavior:'auto'});};
 });
-for(const entry of [...entries,extra]){if(!entry.items.length)continue;const tile=document.createElement('button');tile.type='button';makeTile(tile,entry.icon,entry.title);tile.onclick=()=>{if(entry.title==='Meu perfil'&&entry.items.length===1){entry.items[0].click();return;}showCategory(entry);};home.append(tile);}
+for(const entry of [...entries,extra]){if(!entry.items.length)continue;const tile=document.createElement('button');tile.type='button';makeTile(tile,entry.icon,entry.title);tile.onclick=()=>{if((entry.title==='Meu perfil'||entry.title==='Mural de eventos')&&entry.items.length===1){entry.items[0].click();return;}showCategory(entry);};home.append(tile);}
 const monthly=financeItems.find(b=>b!==buttons[sections.indexOf(summary)]);
 if(monthly){const shortcut=document.createElement('button');shortcut.type='button';shortcut.textContent='Ver minhas mensalidades';shortcut.onclick=()=>monthly.click();summary.append(shortcut);}
 showHome();
