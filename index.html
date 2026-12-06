@@ -2520,7 +2520,18 @@ function toggleNotebookConnection(){
  guide.hidden=!guide.hidden;if(!guide.hidden)guide.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 let snapshotDownload=null;
-async function readCloudSnapshot(userId){
+let snapshotFlight=null;
+function readCloudSnapshot(userId){
+ if(snapshotFlight){
+  if(snapshotFlight.owner===userId)return snapshotFlight.promise;
+  return snapshotFlight.promise.catch(()=>{}).then(()=>readCloudSnapshot(userId));
+ }
+ const flight={owner:userId,promise:null};
+ snapshotFlight=flight;
+ flight.promise=readCloudSnapshotParts(userId).finally(()=>{if(snapshotFlight===flight)snapshotFlight=null;});
+ return flight.promise;
+}
+async function readCloudSnapshotParts(userId){
  if(snapshotDownload?.owner!==userId)snapshotDownload={owner:userId,chunks:[],version:null,bytes:0,total:0};
  const state=snapshotDownload;
  for(let index=state.chunks.length;!state.total||index<state.total;index++){
@@ -2547,10 +2558,13 @@ async function readCloudSnapshot(userId){
   state.chunks.push(chunk);
   state.version=part.versao;state.bytes=part.bytes;state.total=part.partes;
  }
- const blob=new Blob(state.chunks);
- if(blob.size!==state.bytes){snapshotDownload=null;throw Error('Tamanho do cadastro inválido.');}
+ const actualBytes=state.chunks.reduce((sum,chunk)=>sum+chunk.byteLength,0);
+ if(actualBytes!==state.bytes||state.chunks.length!==state.total){snapshotDownload=null;throw Error('Recebimento incompleto. Retome o carregamento; os dados da nuvem foram preservados.');}
  snapshotDownload=null;
- const conteudo=JSON.parse(await blob.text());
+ const decoder=new TextDecoder('utf-8',{fatal:true});
+ const fragments=state.chunks.map(chunk=>decoder.decode(chunk,{stream:true}));
+ fragments.push(decoder.decode());
+ const conteudo=JSON.parse(fragments.join(''));
  if(!Array.isArray(conteudo?.['👥 Médiuns']))throw Error('A nuvem retornou um cadastro em formato inesperado.');
  return {conteudo,atualizado_em:state.version};
 }
