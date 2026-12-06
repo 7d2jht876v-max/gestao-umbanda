@@ -313,6 +313,161 @@ const localStorage=await window.GESTAO_STORAGE_READY;
 
 'use strict';
 const KEY='gestao-umbanda-v1';
+const muralEventKey='📷 Mural de eventos',muralHeaderId='mural-cabecalho';
+let muralOpened='';
+function muralApplyRecords(source,upserts,removeIds,timestamp){
+ const rows=source[muralEventKey]||[],remove=new Set(removeIds),changed=new Map(upserts.map(row=>[row.id,row]));
+ if(upserts.some(row=>remove.has(row.id)||source._deleted?.[muralEventKey]?.[row.id]))throw Error('Este item já foi excluído. Abra o mural novamente.');
+ const nextRows=[];
+ for(const row of rows){
+  if(remove.has(row.id))continue;
+  nextRows.push(changed.get(row.id)||row);changed.delete(row.id);
+ }
+ nextRows.push(...changed.values());
+ const next={...source,[muralEventKey]:nextRows};
+ if(remove.size){
+  const previous=source._deleted||{},tombstones={...previous[muralEventKey]};
+  for(const id of remove)tombstones[id]=timestamp;
+  next._deleted={...previous,[muralEventKey]:tombstones};
+ }
+ return next;
+}
+function renderMuralEventos(){
+ const view=$('view');
+ view.innerHTML='<section class="card event-mural"><style>'+
+ '.event-mural h2,.event-mural summary,.event-mural p{overflow-wrap:anywhere}.event-mural .mural-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 14px}.event-mural button{margin:0;min-height:44px;white-space:normal}.event-mural .mural-event{border:1px solid #d7c2af;border-radius:12px;margin:10px 0;padding:12px;min-width:0}.event-mural .mural-event summary{cursor:pointer;color:#704429;font-weight:750;padding:4px}.event-mural .mural-count{color:#735a48;font-size:.88rem;font-weight:400}.event-mural .mural-media{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:10px}.event-mural .mural-file{min-width:0;border:1px solid #e0d1c2;border-radius:12px;padding:10px;overflow-wrap:anywhere}.event-mural .mural-photo{display:block;width:100%;height:155px;object-fit:contain;border-radius:8px;background:#f6f1eb}.event-mural .debt-attachment-preview{margin:7px 0!important}.event-mural .debt-attachment-preview p{display:none}.event-mural .debt-attachment-preview img{max-height:260px!important}html[data-gestao-read-only] .event-mural .mural-manage{display:none!important}'+
+ '</style><h2 id="mural-title"></h2><p class="muted">Abra a pasta de um evento para ver fotos e arquivos.</p><div id="mural-header-editor" class="mural-manage"></div><div id="mural-new-event" class="mural-manage"></div><p id="mural-status" role="status" class="muted"></p><div id="mural-events"></div></section>';
+ const host=$('mural-events'),status=$('mural-status');
+ const readOnly=()=>document.documentElement.hasAttribute('data-gestao-read-only');
+ const rows=()=>data[muralEventKey]||[];
+ const get=id=>rows().find(row=>row.id===id);
+ const filesFor=id=>rows().filter(row=>row.tipo==='arquivo'&&row.eventoId===id);
+ const stamped=()=>new Date().toISOString();
+ let busy=false;
+ const setBusy=value=>{busy=value;debtAttachmentReading=value;window.GESTAO_UNSAVED_FORM=value;view.querySelectorAll('.mural-manage button,.mural-manage input').forEach(control=>{control.disabled=value;});};
+ async function commit(upserts,removeIds=[]){
+  const previous=data,timestamp=stamped(),next=muralApplyRecords(previous,upserts,removeIds,timestamp);
+  data=next;
+  try{
+   save();
+   await window.GESTAO_STORAGE_FLUSH();
+   const raw=typeof localStorage.readItem==='function'?await localStorage.readItem(KEY):localStorage.getItem(KEY);
+   const stored=JSON.parse(raw||'{}'),index=new Map((stored[muralEventKey]||[]).map(row=>[row.id,row]));
+   if(upserts.some(row=>JSON.stringify(index.get(row.id))!==JSON.stringify(row))||removeIds.some(id=>index.has(id)||!stored._deleted?.[muralEventKey]?.[id]))throw Error('A gravação neste aparelho não pôde ser confirmada.');
+  }catch(error){
+   if(data===next){data=previous;try{save();await window.GESTAO_STORAGE_FLUSH();}catch{}}
+   throw error;
+  }
+ }
+ async function run(work){
+  if(busy||readOnly())return;
+  setBusy(true);status.textContent='Gravando…';
+  try{await work();draw();status.textContent='Gravado neste aparelho. Confira a confirmação da nuvem em Acesso seguro.';}
+  catch(error){status.textContent='Não foi possível concluir: '+error.message;}
+  finally{setBusy(false);window.dispatchEvent(new Event('gestao-dados-salvos'));}
+ }
+ function makeButton(label,handler,danger=false){
+  const button=document.createElement('button');button.type='button';button.textContent=label;
+  if(danger)button.className='danger';
+  button.onclick=handler;
+  return button;
+ }
+ function titleEditor(target,label,buttonLabel,value,onSave){
+  const form=document.createElement('form');form.className='mural-tools mural-manage';
+  const caption=document.createElement('label');caption.textContent=label;
+  const input=document.createElement('input');input.type='text';input.required=true;input.maxLength=120;input.value=value;
+  input.placeholder=label==='Nome do evento'?'Ex.: Festa Cigana ou Batizado':'Digite o título';
+  input.style.cssText='width:100%;margin:4px 0';caption.style.flex='1 1 190px';caption.append(input);form.append(caption);
+  const submit=document.createElement('button');submit.type='submit';submit.textContent=buttonLabel;form.append(submit);
+  form.onsubmit=e=>{e.preventDefault();const title=input.value.trim();if(!title){input.focus();return;}void run(()=>onSave(title));};
+  target.append(form);
+ }
+ function editToggle(target,caption,label,initial,onSave){
+  const fold=document.createElement('details');const summary=document.createElement('summary');summary.textContent=caption;
+  fold.append(summary);titleEditor(fold,label,'Salvar título',initial,onSave);target.append(fold);
+ }
+ function renderEvent(event){
+  const wrapper=document.createElement('details');wrapper.className='mural-event';wrapper.open=muralOpened===event.id;
+  const summary=document.createElement('summary'),caption=document.createElement('span'),count=document.createElement('span');
+  const eventFiles=filesFor(event.id);
+  caption.textContent=event.titulo;count.className='mural-count';count.textContent=' · '+eventFiles.length+(eventFiles.length===1?' arquivo':' arquivos');
+  summary.append(caption,count);wrapper.append(summary);
+  let drawn=false;
+  function fill(){
+   if(drawn)return;drawn=true;
+   const controls=document.createElement('div');controls.className='mural-manage';
+   editToggle(controls,'Editar título do evento','Título do evento',event.titulo,async titulo=>{
+    const fresh=get(event.id);if(!fresh)throw Error('Evento não encontrado.');
+    await commit([{...fresh,titulo,updatedAt:stamped()}]);
+   });
+   const tools=document.createElement('div');tools.className='mural-tools';
+   const addPicker=(label,accept)=>{
+    const input=document.createElement('input');input.type='file';input.multiple=true;input.hidden=true;if(accept)input.accept=accept;
+    input.setAttribute('aria-label',label);
+    tools.append(makeButton(label,()=>{if(!busy&&!readOnly())input.click();}),input);
+    input.onchange=()=>{
+     const selected=[...input.files];input.value='';if(!selected.length)return;
+     void run(async()=>{
+      if(!get(event.id))throw Error('Evento não encontrado.');
+      if(typeof window.GESTAO_STORAGE_UPLOAD!=='function')throw Error('Entre no Acesso seguro para anexar.');
+      if(selected.some(file=>file.size>500*1024*1024))throw Error('Escolha arquivos de até 500 MB cada.');
+      const records=[];
+      for(const file of selected){
+       status.textContent='Enviando '+file.name+'…';
+       const url=await window.GESTAO_STORAGE_UPLOAD(file);
+       records.push({id:crypto.randomUUID(),tipo:'arquivo',eventoId:event.id,anexos:[{nome:file.name,tamanho:file.size,mime:file.type,url}],updatedAt:stamped()});
+      }
+      if(!get(event.id))throw Error('Evento não encontrado.');
+      await commit(records);
+     });
+    };
+   };
+   addPicker('📷 Anexar fotos','image/*');
+   addPicker('📎 Anexar arquivos','');
+   tools.append(makeButton('Excluir evento',()=>{
+    if(busy||readOnly()||!confirm('Excluir o evento “'+event.titulo+'” e retirar todos os seus anexos do mural?'))return;
+    void run(async()=>{await commit([], [event.id,...filesFor(event.id).map(row=>row.id)]);if(muralOpened===event.id)muralOpened='';});
+   },true));
+   controls.append(tools);wrapper.append(controls);
+   const gallery=document.createElement('div');gallery.className='mural-media';
+   if(!eventFiles.length){const empty=document.createElement('p');empty.className='muted';empty.textContent='Nenhum anexo neste evento.';gallery.append(empty);}
+   for(const record of eventFiles){
+    const file=record.anexos?.[0];if(!file)continue;
+    const item=document.createElement('article');item.className='mural-file';
+    const photo=/^image\/(?:jpeg|png|gif|webp|avif|bmp)$/i.test(file.mime||'')||/\.(jpe?g|png|gif|webp|avif|bmp)$/i.test(file.nome||'');
+    if(photo&&Number(file.tamanho)<=12*1024*1024&&window.GESTAO_STORAGE_REF?.(file.url)){
+     const img=document.createElement('img');img.className='mural-photo';img.alt=file.nome||'Foto do evento';img.loading='lazy';img.src=file.url;item.append(img);
+    }
+    const links=document.createElement('div');links.innerHTML=debtAttachmentLinks([file])||'<p class="muted">Não foi possível mostrar este anexo.</p>';item.append(links);
+    const remove=makeButton('Excluir anexo',()=>{
+     if(busy||readOnly()||!confirm('Retirar “'+(file.nome||'este arquivo')+'” deste evento?'))return;
+     void run(()=>commit([],[record.id]));
+    },true);
+    remove.classList.add('mural-manage');remove.setAttribute('aria-label','Excluir '+(file.nome||'anexo'));item.append(remove);gallery.append(item);
+   }
+   wrapper.append(gallery);
+  }
+  wrapper.addEventListener('toggle',()=>{if(wrapper.open){muralOpened=event.id;fill();}else if(muralOpened===event.id)muralOpened='';});
+  if(wrapper.open)fill();
+  return wrapper;
+ }
+ function draw(){
+  const title=get(muralHeaderId)?.titulo||'Mural de eventos';
+  $('mural-title').textContent=title;
+  const editor=$('mural-header-editor');editor.replaceChildren();
+  editToggle(editor,'Editar cabeçalho do mural','Título do mural',title,titulo=>commit([{id:muralHeaderId,tipo:'cabecalho',titulo,updatedAt:stamped()}]));
+  const create=$('mural-new-event');create.replaceChildren();
+  titleEditor(create,'Nome do evento','＋ Criar evento','',async titulo=>{
+   const id=crypto.randomUUID();
+   await commit([{id,tipo:'evento',titulo,updatedAt:stamped()}]);muralOpened=id;
+  });
+  const events=rows().filter(row=>row.tipo==='evento').slice().reverse();
+  host.replaceChildren();
+  if(!events.length){const p=document.createElement('p');p.className='muted';p.textContent='Nenhum evento criado. Use o campo acima para começar.';host.append(p);}
+  else for(const event of events)host.append(renderEvent(event));
+ }
+ draw();
+}
 const configs={
 '🧭 Início':null,
 '👥 Médiuns':[['nome','Nome'],['email','E-mail de acesso do médium','email'],['profissao','Profissão'],['telefone','Fone','tel'],['endereco','Endereço'],['cidade','Cidade'],['estado','Estado'],['cabeca','Orixá de cabeça'],['corpo','Orixá de corpo'],['cura','Doutor(a) da cura'],['guardiao','Nome do guardião'],['pretosVelhos','Pretos velhos — entidade'],['marinheiros','Marinheiros — entidade'],['caboclos','Caboclos — entidade'],['ogum','Ogum — entidade'],['boiadeiros','Boiadeiros — entidade'],['eres','Erês — entidade'],['ciganos','Ciganos — entidade'],['entrada','Entrada no templo','date'],['padrinhos','Padrinhos'],['dataBatizado','Data de batizado','date'],['nomeIniciatico','Nome iniciático'],['segurancaAno','Segurança do ano','yesno'],['sessaoAncestrais','Sessão ancestrais','yesno'],['orixaIniciado1','Elegbará — iniciado?','yesno'],['orixaIniciado2','Ogum — iniciado?','yesno'],['orixaIniciado3','Iansã — iniciado?','yesno'],['orixaIniciado4','Xangô — iniciado?','yesno'],['orixaIniciado5','Obaluaê — iniciado?','yesno'],['orixaIniciado6','Oxóssi — iniciado?','yesno'],['orixaIniciado7','Nanã — iniciado?','yesno'],['orixaIniciado8','Obá — iniciado?','yesno'],['orixaIniciado9','Ewá — iniciado?','yesno'],['orixaIniciado10','Oxum — iniciado?','yesno'],['orixaIniciado11','Yemanjá — iniciado?','yesno'],['orixaIniciado12','Oxumaré — iniciado?','yesno'],['orixaIniciado13','Logun Edé — iniciado?','yesno'],['orixaIniciado14','Oxalá — iniciado?','yesno'],['orixaIniciado15','Ossaim — iniciado?','yesno'],['funcao','Função / observações'],],
@@ -358,6 +513,7 @@ const configs={
 '📚 Biblioteca':[['titulo','Nome do livro']],
 '📝 Trabalhos consulente':[['nome','Nome do consulente'],['telefone','Telefone do consulente','tel'],['tratamento','Qual tipo de tratamento'],['valorTrabalho','Valor do trabalho (R$)','number'],['semanas','Previsão do trabalho em semanas','number'],['inicio','Data de início dos trabalhos','date'],['previsaoEncerramento','Previsão de encerramento do trabalho','date'],['termino','Data do término do trabalho','date'],['anotacoes','Anotações','textarea']],
 '📅 Datas comemorativas':[['nome','Nome'],['data','Data','date']],
+'📷 Mural de eventos':[],
 '📋 Prontuário consulente radiestesia':[['numeroProntuario','Nº do prontuário'],['nome','Nome completo'],['dataNascimento','Data de nascimento','date'],['idade','Idade','number'],['telefone','Telefone / WhatsApp','tel'],['cidadeEstado','Cidade / Estado'],['endereco','Endereço'],['dataCadastro','Data do cadastro','date'],['responsavel','Responsável (quando necessário)'],['inicioTratamento','Data de início do tratamento','date'],['motivo','Motivo da procura','textarea'],['objetivo','Objetivo do acompanhamento','textarea'],['queixas','Queixas relatadas','textarea'],['observacoesImportantes','Observações importantes','textarea'],['frequenciaEnergetica','Frequência energética'],['padraoVibracional','Padrão vibracional'],['escala','Escala utilizada'],['estadoInicial','Estado energético inicial'],['chakrasAvaliados','Chakras avaliados','textarea'],['chakrasDesequilibrio','Chakras considerados em desequilíbrio','textarea'],['campoAurico','Campo áurico'],['bloqueios','Bloqueios energéticos identificados','textarea'],['observacoesTerapeuta','Observações do terapeuta','textarea'],['tecnica','Técnica radiestésica utilizada'],['graficos','Gráficos radiestésicos utilizados','textarea'],['frequenciaAtendimentos','Frequência dos atendimentos'],['duracao','Previsão de duração'],['proximaAvaliacao','Data da próxima avaliação','date'],['terapeuta','Responsável pelo atendimento'],['situacao','Situação do acompanhamento','followup'],['encerramento','Data do encerramento','date'],['resumoFinal','Resumo final do acompanhamento','textarea'],['assinatura','Assinatura / nome do responsável']],
 '📋 Inadimplências':[['nome','Nome'],['data','Data','date'],['mensalidade','Mensalidade (R$)','debtmoney'],['loja','Loja (R$)','debtmoney'],['camarinha','Camarinha (R$)','debtmoney'],['sessaoExu','Sessão Exu (R$)','debtmoney'],['sessaoEspecial','Sessão especial (R$)','debtmoney'],['observacoes','Observações / Texto','textarea']],
 '🎤 Palestras':[['tema','Tema da palestra'],['data','Data','date'],['hora','Horário','time'],['palestrante','Palestrante'],['conteudo','Conteúdo / roteiro da palestra','textarea'],['observacoes','Observações','textarea']]
@@ -1118,7 +1274,7 @@ const nav=$('nav');nav.classList.toggle('dashboard-home',home);
 document.documentElement.classList.toggle('gestao-dashboard-home',home);
 const available=sections.filter(s=>s!==sections[0]&&s!=='🗓️ Mensalidades'&&s!=='🎥 Videoaulas'&&s!=='🕯️ Camarinhas'&&s!=='🤲 Doações');
 const groups=[
-['Administração',/Médiuns|cadastro de médiuns|Financeiro|Inadimplências|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas/],
+['Administração',/Médiuns|cadastro de médiuns|Financeiro|Inadimplências|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas|Mural de eventos/],
 ['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|Cor das velas|Características dos Orixás|Estudos|história do atabaque|Como jogar cartas|Ambientes energéticos|Defesa psíquica|Biblioteca/],
 ['Atividades espirituais',/Axés da semana|Palestras/],
 ['Guardiões',/^(?:🌿 Axés$|.*Escala de axé para a mesa Exu|.*Pontos riscados dos guardiões)$/],
@@ -1133,6 +1289,7 @@ if(existingGameHost)existingGameHost.hidden=current!=='🔮 Jogo de tarô cigano
 document.getElementById('ficha-radiestesia').hidden=current!=='📋 Prontuário consulente radiestesia';
 if(current==='📋 Prontuário consulente radiestesia'){$('view').replaceChildren();document.getElementById('ficha-radiestesia').scrollIntoView({behavior:'smooth',block:'start'});return;}
 
+if(current===muralEventKey){renderMuralEventos();return;}
 if(current==="📂 Exercícios das camarinhas"){
 const sectionKey=current;
 const folderNames=["1 - Camarinha","2 - Camarinha","3 - Camarinha","4 - Camarinha","5 - Camarinha","6 - Camarinha 3 orixás","7 - Camarinha 3 orixás","8 - Camarinha 3 orixás","9 - Camarinha orixá do corpo + Ifá + consagração","10 - Ogam"];
