@@ -599,6 +599,7 @@ const form=$('entry'),select=$('medium-summary-select'),view=$('view');if(!form|
 const card=form.closest('.card'),summary=select.closest('.card');
 const css=document.createElement('style');css.textContent='.md-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}.md-tile{border:1px solid #d7c2af;border-radius:12px;background:#fff;min-width:0;align-self:start}.md-tile summary{cursor:pointer;padding:16px 10px;font-weight:700;color:#704429;overflow-wrap:anywhere}.md-tile[open]{grid-column:1/-1}.md-body{padding:10px;overflow-wrap:anywhere}.md-body .dash-line{flex-wrap:wrap}.md-profile{background:#704429;color:#fff;border-radius:12px;padding:14px;margin-top:12px}.md-profile h3{color:#ffdc00;margin:0}.md-profile p{margin:8px 0}.md-profile button,.md-new{background:#704429!important;color:#ffdc00!important}.md-hidden{display:none!important}@media(min-width:900px){.md-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}';summary.prepend(css);
 summary.querySelector('h2').textContent='👥 Painel de Médiuns';
+const count=document.createElement('div');count.style.cssText='background:#704429;color:#ffdc00;border-radius:12px;padding:12px 16px;margin:12px 0;font-weight:700;font-size:18px';count.textContent='👥 '+(data['👥 Médiuns']||[]).length+' médiuns cadastrados';summary.querySelector('h2').after(count);
 const add=document.createElement('button');add.type='button';add.className='md-new';add.textContent='＋ Cadastrar novo médium';summary.append(add);
 const list=[...view.children].find(el=>el.querySelector('h2')?.textContent.startsWith('Cadastros ('));
 const finance=[...view.children].find(el=>el.querySelector('h2')?.textContent==='Financeiro por médium');
@@ -1484,7 +1485,7 @@ allow.onclick=()=>apply(true);deny.onclick=()=>apply(false);
 form.gestaoCamarinhaInit=()=>{selected=selector.value||window.GESTAO_CAMARINHA_SELECTED||'';selector.value=selected;selected=selector.value;window.GESTAO_CAMARINHA_SELECTED=selected;const editing=form.dataset.editId;const existing=editing&&(data['🕯️ Camarinhas']||[]).find(r=>String(r.id)===String(editing));if(!existing||norm(existing.medium)!==norm(selected)){clear();selector.value=selected;}draw();};
 }
 if(current==='📎 Formulário de cadastro de médiuns'){setupDebtAttachments();$('f_nome').required=true;$('debt-attachment-input').previousElementSibling.textContent='Anexar documentos e fotos';}
-if(current==='👥 Médiuns'||current==='📎 Formulário de cadastro de médiuns'){
+if(current==='📎 Formulário de cadastro de médiuns'){
 const allRows=data[current]||[];
 const listCard=[...$('view').querySelectorAll('.card')].find(card=>card.querySelector('h2')?.textContent.startsWith('Cadastros ('));
 const panel=document.createElement('div');panel.className='card';
