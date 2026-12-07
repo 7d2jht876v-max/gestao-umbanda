@@ -967,6 +967,7 @@ async function gestaoRenderPdf(viewer,url){
  jump.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go.click();}});
  await render();
 }
+window.GESTAO_LOAD_MAMMOTH=gestaoLoadMammoth;
 function gestaoLoadMammoth(){
  if(window.mammoth)return Promise.resolve(window.mammoth);
  if(!gestaoMammothPromise)gestaoMammothPromise=new Promise((resolve,reject)=>{
@@ -3327,14 +3328,11 @@ void syncCloud();
 if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){const tab=[...document.querySelectorAll('[data-tab]')].find(b=>b.dataset.tab==='📋 Prontuário consulente radiestesia');if(tab)tab.click();}
 })();</script><script src="./install.js?v=217-notebook-iphone" defer></script>
 <script>
-(()=> {
- const selector='.debt-attachment-preview', synth=window.speechSynthesis;
+
+(() => {
+ const selector='.debt-attachment-preview';
  let active=null;
- function mediaRoute(){try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){} }
- function testAudio(status){if(!synth){status.textContent='Leitor de voz indisponível neste navegador.';return;}stop();mediaRoute();const u=new SpeechSynthesisUtterance('Teste de áudio. Você está ouvindo o leitor do Templo Xangô.');u.lang='pt-BR';u.volume=1;const v=voice();if(v)u.voice=v;window.gestaoAudioTest=u;u.onstart=()=>{status.textContent='Teste de voz em reprodução. Confira o volume de mídia e a saída Bluetooth.';};u.onend=()=>{status.textContent='Teste concluído. Se não ouviu, confira a saída de áudio na Central de Controle.';window.gestaoAudioTest=null;};u.onerror=e=>{status.textContent='Falha no teste: '+e.error;window.gestaoAudioTest=null;};synth.resume();synth.speak(u);}
- synth?.getVoices();
- function stop(){if(active){const old=active;old.cancelled=true;old.status.textContent='Leitura encerrada.';active=null;old.release?.();old.iterator?.return().catch(()=>{});}synth?.cancel();}
- function voice(){const vs=synth.getVoices().filter(v=>/^pt[-_]BR$/i.test(v.lang));return vs.find(v=>v.localService&&/luciana|fernanda|maria|francisca|female|feminina|helena|vitoria|vitória/i.test(v.name))||vs.find(v=>v.localService)||vs.find(v=>/luciana|fernanda|maria|francisca|female|feminina|helena|vitoria|vitória/i.test(v.name))||vs[0];}
+ function mediaRoute(){try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch{}}
  function button(label,fn){const b=document.createElement('button');b.type='button';b.className='drive-link';b.style.cssText='background:#70452d;color:#ffdf35;font-weight:bold';b.textContent=label;b.onclick=fn;return b;}
  async function* pages(url,name){
   if(window.GESTAO_STORAGE_REF?.(url))url=await window.GESTAO_STORAGE_OPEN(url);
@@ -3359,79 +3357,119 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
     page.cleanup();yield {text,label:'Página '+i+' de '+doc.numPages};
    }}finally{if(worker)await worker.terminate();await task.destroy();}
   }else if(/\.docx$/i.test(name)){
-   const mammoth=await gestaoLoadMammoth();yield {text:(await mammoth.extractRawText({arrayBuffer:await response.arrayBuffer()})).value,label:'Documento'};
+   const mammoth=await window.GESTAO_LOAD_MAMMOTH();yield {text:(await mammoth.extractRawText({arrayBuffer:await response.arrayBuffer()})).value,label:'Documento'};
   }else if(/\.(html?|xhtml)$/i.test(name)||/^data:text\/html/i.test(url)){
-   const doc=new DOMParser().parseFromString(await response.text(),'text/html');doc.querySelectorAll('script,style,template,noscript,iframe,object').forEach(n=>n.remove());yield {text:doc.body.textContent,label:'Conteúdo'};
+   const doc=new DOMParser().parseFromString(await response.text(),'text/html');doc.querySelectorAll('script,style,template,noscript,iframe,object,svg').forEach(n=>n.remove());doc.body.querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,td,br').forEach(n=>n.after(doc.createTextNode(' ')));yield {text:doc.body.textContent,label:'Conteúdo'};
   }else yield {text:await response.text(),label:'Conteúdo'};
  }
- function speak(state,part){return new Promise((resolve,reject)=>{
-  if(state.cancelled||active!==state)return resolve();
-  const u=new SpeechSynthesisUtterance(part);state.utterance=u;u.lang='pt-BR';const v=voice();if(v)u.voice=v;u.rate=Number(state.rate.value);u.volume=1;
-  let timer;const finish=(err)=>{clearTimeout(timer);state.release=null;state.utterance=null;err?reject(err):resolve();};
-  state.release=()=>finish();u.onstart=()=>{clearTimeout(timer);state.status.textContent='🔊 Narrando — '+state.label;};
-  u.onend=()=>finish();u.onerror=e=>finish(state.cancelled?null:Error('Áudio indisponível: '+e.error+'. Toque em Iniciar áudio novamente.'));
-  timer=setTimeout(()=>{finish(Error('O iPhone não iniciou a voz. Toque em Iniciar áudio novamente e confira o volume.'));synth.cancel();},8000);
-  synth.speak(u);
- });}
- async function play(card,link,panel,status,rate){
-  stop();if(!synth){status.textContent='Este navegador não oferece leitura em voz alta.';return;}
-  const state={card,status,rate,cancelled:false,label:'Conteúdo'};active=state;
-  status.textContent='Preparando texto…';
-  const launch=panel.querySelector('[data-start-voice]');launch.hidden=true;launch.style.display='none';
-  let iterator=pages(link.getAttribute('href'),link.getAttribute('download')||card.querySelector('strong')?.textContent||'');
-  state.iterator=iterator;
-  function ready(page){state.label=page.label;state.chunks=(page.text||'').replace(/\s+/g,' ').match(/\S+(?:\s+\S+){0,18}/g)||[];state.index=0;}
-  async function nextReadable(){while(!state.cancelled){const item=await iterator.next();if(item.done)return false;ready(item.value);if(state.chunks.length)return true;}return false;}
+
+ function workerChannel(){
+  const worker=new Worker(new URL('leitura-worker.js?v=2',location.href));
+  let nextId=0,closed=false,pending=null;
+  const clear=()=>{if(pending)clearTimeout(pending.timer);const p=pending;pending=null;return p;};
+  const close=(reason='Leitura encerrada.')=>{if(closed)return;closed=true;worker.terminate();clear()?.reject(Error(reason));};
+  worker.onmessage=e=>{if(!pending||e.data?.id!==pending.id)return;const p=clear();if(e.data.error)p.reject(Error(e.data.error));else p.resolve(e.data.wav);};
+  worker.onerror=()=>close('Não foi possível carregar a voz gratuita. Use Leitura pelo iPhone ou tente novamente.');
+  return {
+   close,
+   make(text){return new Promise((resolve,reject)=>{
+    if(closed||pending){reject(Error('Leitor local indisponível.'));return;}
+    const id=++nextId;
+    pending={id,resolve,reject,timer:setTimeout(()=>close('A voz local demorou a responder. Tente novamente.'),20000)};
+    worker.postMessage({id,text});
+   });}
+  };
+ }
+ function chunks(text){
+  const words=String(text||'').replace(/\s+/g,' ').trim().match(/\S+/g)||[];
+  const output=[];let part='';
+  for(const word of words){
+   for(const piece of word.match(/.{1,230}/gu)||[]){
+    if(part.length+piece.length+1>490){if(part)output.push(part);part='';}
+    part+=(part?' ':'')+piece;
+   }
+  }
+  if(part)output.push(part);
+  return output;
+ }
+ async function* passages(source){
+  for await(const page of source){for(const text of chunks(page.text))yield {text,label:page.label};}
+ }
+ function stop(message='Leitura encerrada.'){
+  if(!active)return;
+  const state=active;active=null;state.closed=true;
+  state.channel?.close();state.iterator?.return().catch(()=>{});
+  state.audio.pause();state.audio.removeAttribute('src');state.audio.load();state.audio.hidden=true;
+  state.playNow.hidden=true;state.stopButton.hidden=true;
+  if(state.url)URL.revokeObjectURL(state.url);
+  state.status.textContent=message;
+ }
+ async function prepare(state,auto){
+  if(state.closed||state.busy||active!==state)return;
+  state.busy=true;
   try{
-   if(!await nextReadable()){if(active===state){status.textContent='Nenhum texto legível encontrado.';active=null;}return;}
-   if(active!==state||state.cancelled)return;
-   status.textContent='Texto pronto. Toque em ▶ Iniciar áudio.';
-   launch.hidden=false;launch.style.display='';
-   launch.onclick=()=>{
-    if(active!==state||state.cancelled||state.running)return;
-    mediaRoute();synth.resume();state.running=true;launch.hidden=true;launch.style.display='none';
-    // First actual text is spoken synchronously inside the user's tap, not after fetch.
-    const first=speak(state,state.chunks[state.index]);
-    void (async()=>{try{
-     await first;state.index++;
-     while(!state.cancelled&&active===state&&card.isConnected){
-      if(state.index>=state.chunks.length){if(!await nextReadable())break;}
-      if(state.cancelled||active!==state)break;
-      await speak(state,state.chunks[state.index]);state.index++;
-     }
-     if(active===state){status.textContent='Leitura concluída.';active=null;}
-    }catch(e){if(active===state){status.textContent=e.message;launch.hidden=false;launch.style.display='';}}
-    finally{state.running=false;if(active!==state)await iterator.return().catch(()=>{});}})();
-   };
-  }catch(e){if(active===state){status.textContent=e.message;active=null;}await iterator.return().catch(()=>{});}
+   state.status.textContent='Gerando áudio no aparelho…';
+   const next=await state.iterator.next();
+   if(active!==state)return;
+   if(next.done){stop(state.hadAudio?'Leitura concluída.':'Nenhum texto legível encontrado.');return;}
+   const wav=await state.channel.make(next.value.text);
+   if(active!==state)return;
+   const url=URL.createObjectURL(new Blob([wav],{type:'audio/wav'})),previous=state.url;
+   state.url=url;state.label=next.value.label;state.hadAudio=true;state.audio.src=url;
+   if(previous)URL.revokeObjectURL(previous);
+   state.audio.playbackRate=Number(state.rate.value);state.audio.hidden=false;state.playNow.hidden=false;
+   state.status.textContent='Áudio pronto. Toque em ▶ Reproduzir para ouvir.';
+   if(auto)try{await state.audio.play();}catch{/* Mantém o próximo trecho disponível para um toque direto. */}
+  }catch(error){if(active===state)stop('Não foi possível preparar o áudio: '+error.message);}
+  finally{state.busy=false;}
+ }
+ function begin(ui,source){
+  stop();mediaRoute();
+  let channel;try{channel=workerChannel();}catch{ui.status.textContent='Leitor local indisponível. Use Leitura pelo iPhone.';return;}
+  const state={...ui,channel,iterator:passages(source),label:'Conteúdo',hadAudio:false,busy:false,closed:false,url:null};
+  active=state;state.stopButton.hidden=false;
+  void prepare(state,false);
  }
  function scan(){
   if(active&&(!active.card.isConnected||active.card.closest('[hidden]')||active.card.getClientRects().length===0))stop();
   for(const card of document.querySelectorAll(selector)){
-   const link=card.querySelector('a[data-save-attachment]');if(!link||card.querySelector('[data-audio-reader]'))continue;
+   const link=card.querySelector('a[data-save-attachment]');
+   if(!link||card.querySelector('[data-audio-reader]'))continue;
    const name=link.getAttribute('download')||card.querySelector('strong')?.textContent||'';
    if(!/\.(pdf|docx|html?|xhtml|txt|md|csv|json)$/i.test(name))continue;
    const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin:10px 0;display:none;flex-wrap:wrap;gap:8px;align-items:center';
    const status=document.createElement('div');status.setAttribute('role','status');status.style.width='100%';
-   const rate=document.createElement('select');rate.setAttribute('aria-label','Velocidade de leitura');for(const n of [.75,1,1.25,1.5,2]){const o=document.createElement('option');o.value=n;o.textContent=n+'×';rate.append(o);}rate.value='1';
-   const start=button('🔊 Ouvir conteúdo',()=>{mediaRoute();panel.hidden=false;panel.style.display='flex';void play(card,link,panel,status,rate);});start.dataset.audioReader='';
-   const launch=button('▶ Iniciar áudio',()=>{});launch.dataset.startVoice='';launch.hidden=true;launch.style.display='none';panel.append(launch);
+   const audio=document.createElement('audio');audio.controls=true;audio.preload='auto';audio.hidden=true;audio.style.cssText='width:100%;max-width:100%';
+   const rate=document.createElement('select');rate.setAttribute('aria-label','Velocidade da leitura');for(const n of [.75,1,1.25,1.5,2]){const o=document.createElement('option');o.value=n;o.textContent=n+'×';rate.append(o);}rate.value='1';rate.onchange=()=>{audio.playbackRate=Number(rate.value);};
+   const stopButton=button('⏹ Parar',()=>{if(active?.card===card)stop();});stopButton.hidden=true;
+   const playNow=button('▶ Reproduzir',()=>{
+    if(active?.card!==card||!active.hadAudio)return;
+    mediaRoute();void audio.play().catch(()=>{status.textContent='Toque no botão de reprodução do player e confira o volume de mídia.';});
+   });playNow.hidden=true;
+   const ui={card,status,audio,rate,stopButton,playNow};
+   audio.addEventListener('playing',()=>{if(active?.card===card){playNow.hidden=true;status.textContent='🔊 Narrando — '+active.label;}});
+   audio.addEventListener('ended',()=>{if(active?.card===card){playNow.hidden=true;void prepare(active,true);}});
+   audio.addEventListener('error',()=>{if(active?.card===card&&active.url)stop('O aparelho não conseguiu abrir o áudio. Use Leitura pelo iPhone.');});
+   const show=()=>{panel.hidden=false;panel.style.display='flex';};
+   const start=button('🔊 Ouvir conteúdo',()=>{show();begin(ui,pages(link.getAttribute('href'),name));});start.dataset.audioReader='local-v2';
+   const test=button('🔊 Testar som',()=>{show();begin(ui,(async function*(){yield{label:'Teste de som',text:'Olá! Este é o teste de áudio do Templo Xangô. Você está ouvindo a leitura em português do Brasil.'};})());});
    const native=button('📖 Leitura pelo iPhone',async()=>{
     stop();
     let area=panel.querySelector('[data-native-reading]');
     if(area){area.hidden=!area.hidden;return;}
     area=document.createElement('div');area.dataset.nativeReading='';area.style.cssText='width:100%;background:white;color:black;padding:12px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text';
-    const instructions=document.createElement('p');instructions.textContent='No iPhone, ative Falar Conteúdo da Tela em Ajustes > Acessibilidade > Conteúdo Falado (ou Leitura e Fala). Depois deslize dois dedos de cima para baixo para ouvir, ou selecione o texto e toque em Falar. Escolha uma voz feminina em Português (Brasil). O som segue a saída de mídia do aparelho.';
+    const instructions=document.createElement('p');instructions.textContent='No iPhone, ative Falar Conteúdo da Tela em Ajustes > Acessibilidade > Leitura e Fala. Depois deslize dois dedos de cima para baixo. A voz e a saída de áudio são escolhidas no iPhone.';
     const body=document.createElement('div');body.textContent='Extraindo texto…';area.append(instructions,body);panel.append(area);
-    const cancel=button('Fechar texto',()=>area.remove());area.prepend(cancel);
-    try{let count=0;for await(const page of pages(link.getAttribute('href'),name)){if(!area.isConnected)break;if(!count)body.textContent='';const section=document.createElement('section');const h=document.createElement('h3');h.textContent=page.label;const p=document.createElement('p');p.textContent=page.text||'';section.append(h,p);body.append(section);count++;}if(area.isConnected&&!count)body.textContent='Nenhum texto disponível.';}catch(e){if(area.isConnected)body.append(document.createTextNode('\nErro: '+e.message));}
-   });panel.append(native);
-const help=document.createElement('small');help.textContent='Som pelo celular, caixa Bluetooth ou carro: escolha a saída na Central de Controle do iPhone e aumente o volume de mídia.';help.style.width='100%';panel.append(button('🔊 Testar som',()=>testAudio(status)),help);panel.append(button('⏸ Pausar',()=>{if(active?.card===card)synth.pause();}),button('▶ Continuar',()=>{if(active?.card===card)synth.resume();}),button('⏹ Parar',()=>{if(active?.card===card)stop();}),rate,status);
+    area.prepend(button('Fechar texto',()=>area.remove()));
+    try{let count=0;for await(const page of pages(link.getAttribute('href'),name)){if(!area.isConnected)break;if(!count)body.textContent='';const heading=document.createElement('h3');heading.textContent=page.label;const text=document.createElement('p');text.textContent=page.text||'';body.append(heading,text);count++;}if(area.isConnected&&!count)body.textContent='Nenhum texto disponível.';}catch(error){if(area.isConnected)body.textContent='Não foi possível extrair o texto: '+error.message;}
+   });
+   const help=document.createElement('small');help.textContent='Para ouvir no viva-voz, selecione o Bluetooth como saída de mídia na Central de Controle.';help.style.width='100%';
+   panel.append(playNow,audio,stopButton,rate,test,native,status,help);
    link.after(start);link.parentElement.after(panel);
   }
  }
  let queued=false;new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;scan();});}}).observe(document.body,{childList:true,subtree:true});
- window.addEventListener('pagehide',stop);document.addEventListener('click',e=>{if(e.target.closest('[data-collapse-inline], [data-tab]')){if(active)stop();}});scan();
+ window.addEventListener('pagehide',()=>stop());document.addEventListener('click',e=>{if(e.target.closest('[data-collapse-inline], [data-tab]'))stop();});scan();
 })();
 </script>
 </body><!-- republicacao estudo privado 390 -->
