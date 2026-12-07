@@ -3364,7 +3364,7 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
  }
 
  function workerChannel(){
-  const worker=new Worker(new URL('leitura-worker.js?v=4',location.href));
+  const worker=new Worker(new URL('leitura-worker.js?v=5',location.href));
   let nextId=0,closed=false,pending=null;
   const clear=()=>{if(pending)clearTimeout(pending.timer);const p=pending;pending=null;return p;};
   const close=(reason='Leitura encerrada.')=>{if(closed)return;closed=true;worker.terminate();clear()?.reject(Error(reason));};
@@ -3452,7 +3452,7 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
    audio.addEventListener('error',()=>{if(active?.card===card&&active.url)stop('O aparelho não conseguiu abrir o áudio. Use Leitura pelo iPhone.');});
    const show=()=>{panel.hidden=false;panel.style.display='flex';};
    const start=button('🔊 Ouvir conteúdo',()=>{show();begin(ui,pages(link.getAttribute('href'),name));});start.dataset.audioReader='local-v2';
-   const test=button('🔊 Testar voz em português',()=>{show();begin(ui,(async function*(){yield{label:'Teste de som',text:'Olá! Este é o teste de áudio do Templo Xangô. Você está ouvindo a leitura em português do Brasil.'};})());});
+   const test=button('🔊 Testar voz em português',()=>{show();begin(ui,(async function*(){yield{label:'Teste de som',text:'Bom dia! Esta é a voz masculina em português do Brasil do Templo Xangô.'};})());});
    const native=button('📖 Leitura pelo iPhone',async()=>{
     stop();
     let area=panel.querySelector('[data-native-reading]');
@@ -3463,7 +3463,7 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
     area.prepend(button('Fechar texto',()=>area.remove()));
     try{let count=0;for await(const page of pages(link.getAttribute('href'),name)){if(!area.isConnected)break;if(!count)body.textContent='';const heading=document.createElement('h3');heading.textContent=page.label;const text=document.createElement('p');text.textContent=page.text||'';body.append(heading,text);count++;}if(area.isConnected&&!count)body.textContent='Nenhum texto disponível.';}catch(error){if(area.isConnected)body.textContent='Não foi possível extrair o texto: '+error.message;}
    });
-   const help=document.createElement('small');help.textContent='Voz em português do Brasil. O leitor não traduz o texto original. Para ouvir no viva-voz, selecione o Bluetooth como saída de mídia na Central de Controle.';help.style.width='100%';
+   const help=document.createElement('small');help.textContent='Voz masculina em português do Brasil. O leitor não traduz o texto original. Para ouvir no viva-voz, selecione o Bluetooth como saída de mídia na Central de Controle.';help.style.width='100%';
    panel.append(playNow,audio,stopButton,rate,test,native,status,help);
    link.after(start);link.parentElement.after(panel);
   }
