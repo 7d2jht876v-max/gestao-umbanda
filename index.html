@@ -3369,13 +3369,13 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
   const clear=()=>{if(pending)clearTimeout(pending.timer);const p=pending;pending=null;return p;};
   const close=(reason='Leitura encerrada.')=>{if(closed)return;closed=true;worker.terminate();clear()?.reject(Error(reason));};
   worker.onmessage=e=>{if(!pending||e.data?.id!==pending.id)return;if(typeof e.data.progress==='number'){onProgress(e.data.progress);return;}const p=clear();if(e.data.error)p.reject(Error(e.data.error));else p.resolve(e.data.wav);};
-  worker.onerror=()=>close(mode==='natural'?'Não foi possível carregar a voz natural. Tente a voz leve.':'Não foi possível carregar a voz leve. Use Leitura pelo iPhone ou tente novamente.');
+  worker.onerror=()=>close(mode==='natural'?'Não foi possível carregar a voz natural. Tente novamente ou use Leitura pelo iPhone.':'Não foi possível carregar a voz leve. Use Leitura pelo iPhone ou tente novamente.');
   return {
    close,
    make(text){return new Promise((resolve,reject)=>{
     if(closed||pending){reject(Error('Leitor local indisponível.'));return;}
     const id=++nextId;
-    pending={id,resolve,reject,timer:setTimeout(()=>close(mode==='natural'?'A voz natural demorou a responder. Tente no Wi-Fi ou use a voz leve.':'A voz local demorou a responder. Tente novamente.'),mode==='natural'?150000:20000)};
+    pending={id,resolve,reject,timer:setTimeout(()=>close(mode==='natural'?'A voz natural demorou a responder. Tente no Wi-Fi ou use Leitura pelo iPhone.':'A voz local demorou a responder. Tente novamente.'),mode==='natural'?150000:20000)};
     worker.postMessage({id,text});
    });}
   };
@@ -3437,7 +3437,7 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
  function begin(ui,source,mode='leve'){
   stop();mediaRoute();
   let state;
-  let channel;try{channel=workerChannel(mode,progress=>{if(active===state)ui.status.textContent='Baixando voz natural… '+progress+'%';});}catch{ui.status.textContent=mode==='natural'?'Voz natural indisponível neste aparelho. Use a voz leve.':'Leitor local indisponível. Use Leitura pelo iPhone.';return;}
+  let channel;try{channel=workerChannel(mode,progress=>{if(active===state)ui.status.textContent='Baixando voz natural… '+progress+'%';});}catch{ui.status.textContent=mode==='natural'?'Voz natural indisponível neste aparelho. Use Leitura pelo iPhone.':'Leitor local indisponível. Use Leitura pelo iPhone.';return;}
   state={...ui,channel,mode,iterator:passages(source,mode),label:'Conteúdo',hadAudio:false,busy:false,closed:false,url:null};
   active=state;state.stopButton.hidden=false;
   void prepare(state,false);
@@ -3464,11 +3464,9 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
    audio.addEventListener('error',()=>{if(active?.card===card&&active.url)stop('O aparelho não conseguiu abrir o áudio. Use Leitura pelo iPhone.');});
    const show=()=>{panel.hidden=false;panel.style.display='flex';};
    const startDocument=mode=>{show();begin(ui,pages(link.getAttribute('href'),name),mode);};
-   const start=button('🔊 Ouvir conteúdo',()=>startDocument('leve'));start.dataset.audioReader='local-v3';
+   const start=button('🔊 Ouvir conteúdo',show);start.dataset.audioReader='local-v4';
    const natural=button('🎙️ Voz natural',()=>startDocument('natural'));
-   const light=button('🔊 Voz leve',()=>startDocument('leve'));
    const naturalHelp=document.createElement('small');naturalHelp.style.width='100%';naturalHelp.textContent='Voz natural: gratuita e masculina em português do Brasil. O primeiro uso baixa cerca de 100 MB; prefira Wi-Fi.';
-   const test=button('🔊 Testar voz em português',()=>{show();begin(ui,(async function*(){yield{label:'Teste de som',text:'Bom dia! Esta é a voz masculina em português do Brasil do Templo Xangô.'};})());});
    const native=button('📖 Leitura pelo iPhone',async()=>{
     stop();
     let area=panel.querySelector('[data-native-reading]');
@@ -3480,7 +3478,7 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
     try{let count=0;for await(const page of pages(link.getAttribute('href'),name)){if(!area.isConnected)break;if(!count)body.textContent='';const heading=document.createElement('h3');heading.textContent=page.label;const text=document.createElement('p');text.textContent=page.text||'';body.append(heading,text);count++;}if(area.isConnected&&!count)body.textContent='Nenhum texto disponível.';}catch(error){if(area.isConnected)body.textContent='Não foi possível extrair o texto: '+error.message;}
    });
    const help=document.createElement('small');help.textContent='Voz masculina em português do Brasil. O leitor não traduz o texto original. Para ouvir no viva-voz, selecione o Bluetooth como saída de mídia na Central de Controle.';help.style.width='100%';
-   panel.append(natural,light,naturalHelp,playNow,audio,stopButton,rate,test,native,status,help);
+   panel.append(natural,naturalHelp,playNow,audio,stopButton,rate,native,status,help);
    link.after(start);link.parentElement.after(panel);
   }
  }
