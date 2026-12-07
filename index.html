@@ -911,7 +911,7 @@ const video=/\.(mp4|mov|m4v|webm|ogv)$/i.test(f.nome||'')||/^data:video\//i.test
 const image=/^data:image\/(?:jpeg|jpg|png|gif|webp|avif|bmp);base64,/i.test(f.url);
 const pdf=/^data:application\/pdf;base64,/i.test(f.url);
 const preview=image?'<img src="'+url+'" alt="'+name+'" style="display:block;width:100%;max-height:600px;object-fit:contain;border-radius:10px;margin:10px 0">':pdf?'<p class="muted">Toque em Visualizar arquivo para ler todas as páginas.</p>':'<p class="muted">Toque em Visualizar arquivo para ler o conteúdo sem baixar.</p>';
-return '<div class="debt-attachment-preview" style="border:1px solid #cbded4;border-radius:12px;padding:12px;margin:12px 0;max-width:100%;overflow:hidden"><strong>'+name+'</strong>'+preview+'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-preview-inline class="drive-link">'+(video?'▶️ Reproduzir vídeo':'👁️ Visualizar arquivo')+'</button><a href="'+url+'" download="'+name+'" data-save-attachment class="drive-link">⬇️ Baixar original</a></div></div>';
+return '<div class="debt-attachment-preview" style="border:1px solid #cbded4;border-radius:12px;padding:12px;margin:12px 0;max-width:100%;overflow:hidden"><strong>'+name+'</strong>'+preview+'<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-preview-inline class="drive-link">'+(video?'▶️ Reproduzir vídeo':'👁️ Visualizar arquivo')+'</button><button type="button" data-collapse-inline class="drive-link" aria-expanded="false">⌄ Expandir</button><a href="'+url+'" download="'+name+'" data-save-attachment class="drive-link">⬇️ Baixar original</a></div></div>';
 }).join('');
 }
 // Visualização dentro do app, sem download obrigatório. DOCX usa extração de texto segura.
@@ -979,15 +979,17 @@ function gestaoLoadMammoth(){
  return gestaoMammothPromise;
 }
 document.addEventListener('click',async event=>{
- const btn=event.target.closest?.('[data-preview-inline]');if(!btn)return;
+ const btn=event.target.closest?.('[data-preview-inline],[data-collapse-inline]');if(!btn)return;
  const card=btn.closest('.debt-attachment-preview');
  const link=card?.querySelector('[data-save-attachment]');if(!link)return;
  let url=link.getAttribute('href');const name=(card.querySelector('strong')?.textContent||link.getAttribute('download')||'arquivo').trim();
  let viewer=card.querySelector('.gestao-inline-viewer');
- if(viewer){viewer.remove();return;}
+ const toggle=card.querySelector('[data-collapse-inline]');
+ if(viewer){viewer.remove();if(toggle){toggle.textContent='⌄ Expandir';toggle.setAttribute('aria-expanded','false');}return;}
  viewer=document.createElement('div');viewer.className='gestao-inline-viewer';
  viewer.style.cssText='margin:12px 0;padding:12px;border:1px solid #cbded4;border-radius:10px;max-height:65vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere';
  viewer.textContent='Abrindo visualização…';card.append(viewer);
+ if(toggle){toggle.textContent='⌃ Recolher';toggle.setAttribute('aria-expanded','true');}
  try{
   if(window.GESTAO_STORAGE_REF?.(url))url=await window.GESTAO_STORAGE_OPEN(url);
   if(/\.(mp4|mov|m4v|webm|ogv)$/i.test(name)||/^data:video\//i.test(url)){
