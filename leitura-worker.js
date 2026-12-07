@@ -28,7 +28,8 @@ self.onmessage=async event=>{
  try{
   if(typeof text!=='string'||!text.trim()||text.length>650)throw new Error('Trecho de leitura inválido.');
   await ready();
-  const wav=meSpeak.speak(text,{voice:'pt',variant:'f3',rawdata:true,speed:155,amplitude:115});
+  if(!meSpeak.isVoiceLoaded('pt'))throw new Error('A voz em português do Brasil não foi carregada.');
+  const wav=meSpeak.speak(text.normalize('NFC'),{voice:'pt',variant:'f2',rawdata:true,speed:140,wordgap:2,amplitude:115});
   if(!(wav instanceof ArrayBuffer)||wav.byteLength<=44)throw new Error('Não foi possível gerar este trecho.');
   self.postMessage({id,wav},[wav]);
  }catch(error){self.postMessage({id,error:error.message});}
