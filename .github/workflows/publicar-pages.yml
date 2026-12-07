@@ -21,17 +21,6 @@ jobs:
         uses: actions/checkout@v4
       - name: Configurar Pages
         uses: actions/configure-pages@v5
-      - name: Preparar leitor local gratuito
-        run: |
-          set -euo pipefail
-          archive="$RUNNER_TEMP/mespeak-1.9.7.1.zip"
-          curl --fail --silent --show-error --location --retry 3 --max-time 30 https://www.masswerk.at/mespeak/mespeak_1-9-7-1.zip --output "$archive"
-          printf '%s  %s\n' '3101fbc48209491a8546ee097ea2aa75d2cfd0960d6dad4b279a45c32b5dc2b1' "$archive" | sha256sum --check -
-          mkdir -p vendor/leitura
-          unzip -p "$archive" mespeak/mespeak.js > vendor/leitura/mespeak.js
-          unzip -p "$archive" mespeak/mespeak_config.json > vendor/leitura/mespeak_config.json
-          unzip -p "$archive" mespeak/voices/pt.json > vendor/leitura/pt.json
-          cp "$archive" vendor/leitura/mespeak-original.zip
       - name: Preparar site
         uses: actions/upload-pages-artifact@v3
         with:

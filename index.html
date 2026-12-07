@@ -3364,7 +3364,7 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
  }
 
  function workerChannel(){
-  const worker=new Worker(new URL('leitura-worker.js?v=2',location.href));
+  const worker=new Worker(new URL('leitura-worker.js?v=3',location.href));
   let nextId=0,closed=false,pending=null;
   const clear=()=>{if(pending)clearTimeout(pending.timer);const p=pending;pending=null;return p;};
   const close=(reason='Leitura encerrada.')=>{if(closed)return;closed=true;worker.terminate();clear()?.reject(Error(reason));};
