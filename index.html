@@ -3415,7 +3415,18 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
    const status=document.createElement('div');status.setAttribute('role','status');status.style.width='100%';
    const rate=document.createElement('select');rate.setAttribute('aria-label','Velocidade de leitura');for(const n of [.75,1,1.25,1.5,2]){const o=document.createElement('option');o.value=n;o.textContent=n+'×';rate.append(o);}rate.value='1';
    const start=button('🔊 Ouvir conteúdo',()=>{mediaRoute();panel.hidden=false;panel.style.display='flex';void play(card,link,panel,status,rate);});start.dataset.audioReader='';
-   const launch=button('▶ Iniciar áudio',()=>{});launch.dataset.startVoice='';launch.hidden=true;launch.style.display='none';panel.append(launch);const help=document.createElement('small');help.textContent='Som pelo celular, caixa Bluetooth ou carro: escolha a saída na Central de Controle do iPhone e aumente o volume de mídia.';help.style.width='100%';panel.append(button('🔊 Testar som',()=>testAudio(status)),help);panel.append(button('⏸ Pausar',()=>{if(active?.card===card)synth.pause();}),button('▶ Continuar',()=>{if(active?.card===card)synth.resume();}),button('⏹ Parar',()=>{if(active?.card===card)stop();}),rate,status);
+   const launch=button('▶ Iniciar áudio',()=>{});launch.dataset.startVoice='';launch.hidden=true;launch.style.display='none';panel.append(launch);
+   const native=button('📖 Leitura pelo iPhone',async()=>{
+    stop();
+    let area=panel.querySelector('[data-native-reading]');
+    if(area){area.hidden=!area.hidden;return;}
+    area=document.createElement('div');area.dataset.nativeReading='';area.style.cssText='width:100%;background:white;color:black;padding:12px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text';
+    const instructions=document.createElement('p');instructions.textContent='No iPhone, ative Falar Conteúdo da Tela em Ajustes > Acessibilidade > Conteúdo Falado (ou Leitura e Fala). Depois deslize dois dedos de cima para baixo para ouvir, ou selecione o texto e toque em Falar. Escolha uma voz feminina em Português (Brasil). O som segue a saída de mídia do aparelho.';
+    const body=document.createElement('div');body.textContent='Extraindo texto…';area.append(instructions,body);panel.append(area);
+    const cancel=button('Fechar texto',()=>area.remove());area.prepend(cancel);
+    try{let count=0;for await(const page of pages(link.getAttribute('href'),name)){if(!area.isConnected)break;if(!count)body.textContent='';const section=document.createElement('section');const h=document.createElement('h3');h.textContent=page.label;const p=document.createElement('p');p.textContent=page.text||'';section.append(h,p);body.append(section);count++;}if(area.isConnected&&!count)body.textContent='Nenhum texto disponível.';}catch(e){if(area.isConnected)body.append(document.createTextNode('\nErro: '+e.message));}
+   });panel.append(native);
+const help=document.createElement('small');help.textContent='Som pelo celular, caixa Bluetooth ou carro: escolha a saída na Central de Controle do iPhone e aumente o volume de mídia.';help.style.width='100%';panel.append(button('🔊 Testar som',()=>testAudio(status)),help);panel.append(button('⏸ Pausar',()=>{if(active?.card===card)synth.pause();}),button('▶ Continuar',()=>{if(active?.card===card)synth.resume();}),button('⏹ Parar',()=>{if(active?.card===card)stop();}),rate,status);
    link.after(start);link.parentElement.after(panel);
   }
  }
