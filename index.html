@@ -1497,7 +1497,23 @@ const form=$('history-form'), add=$('history-add');if(privateStudy){form.style.d
 if(privateStudy){const host=$('history-attachments');const details=document.createElement('details');details.id='private-study-attachments';const summary=document.createElement('summary');summary.textContent='📎 Anexos do assunto';details.append(summary);host.before(details);details.append(host);const list=$('history-list');list.id='history-list';list.classList.add('private-study-list');const css=document.createElement('style');css.textContent='.private-study-list .debt-attachment-preview{display:none!important}.private-study-list .private-study-preview .debt-attachment-preview{display:block!important}.private-study-preview[hidden]{display:none!important}.private-study-preview img{max-width:100%;height:auto}';list.before(css);}
 function drawAttachments(){const el=$('history-attachments');const panel=$('private-study-attachments');if(panel){panel.hidden=!draft.length;panel.querySelector('summary').textContent='📎 Anexos do assunto ('+draft.length+')';}el.innerHTML=draft.map((f,i)=>'<div>'+debtAttachmentLinks([f])+'<button type="button" data-history-remove="'+i+'">Excluir anexo</button></div>').join('');el.querySelectorAll('[data-history-remove]').forEach(b=>b.onclick=()=>{if(busy)return;draft.splice(Number(b.dataset.historyRemove),1);drawAttachments();feedback.textContent='Salve a história para confirmar a exclusão.';});}
 function lock(value){busy=value;form.querySelectorAll('button,input,textarea,select').forEach(el=>el.disabled=value);add.disabled=value;}
-async function attach(e){const input=e.target,files=[...input.files];if(!files.length||busy)return;lock(true);feedback.textContent='Enviando anexos à nuvem…';try{if(files.some(f=>f.size>500*1024*1024))throw Error('Limite de 500 MB por arquivo.');for(const file of files){const url=await window.GESTAO_STORAGE_UPLOAD(file);draft.push({nome:file.name,tamanho:file.size,url});}feedback.textContent='Anexos enviados. Salve a história para confirmar.';}catch(err){feedback.textContent='Falha no envio: '+err.message;}finally{input.value='';lock(false);drawAttachments();}}
+async function attach(e){
+ const input=e.target,files=[...input.files];if(!files.length||busy)return;
+ lock(true);let added=0,duplicates=0;const failures=[];
+ try{
+  for(const [i,file] of files.entries()){
+   feedback.textContent='Enviando '+(i+1)+' de '+files.length+': '+file.name+'…';
+   try{
+    const url=await window.GESTAO_STORAGE_UPLOAD(file);
+    if(draft.some(f=>f.nome===file.name&&f.url===url)){duplicates++;continue;}
+    draft.push({nome:file.name,tamanho:file.size,url});added++;
+   }catch(err){failures.push(file.name+': '+(err?.message||'Não foi possível enviar.'));}
+  }
+  const success=added?added+' '+(added===1?'anexo enviado.':'anexos enviados.')+' Salve o conteúdo para confirmar.':duplicates?'Os anexos repetidos já estão na lista.':'';
+  const problems=failures.length?failures.length+' '+(failures.length===1?'arquivo não enviado.':'arquivos não enviados.')+' '+failures.slice(0,3).join(' · ')+(failures.length>3?' · Outros '+(failures.length-3)+' arquivos.':''):'';
+  feedback.textContent=[success,problems].filter(Boolean).join(' ');
+ }finally{input.value='';lock(false);drawAttachments();}
+}
 $('history-photo-btn').onclick=()=>$('history-photo').click();$('history-file-btn').onclick=()=>$('history-file').click();$('history-video-btn').onclick=()=>$('history-video').click();$('history-video').onchange=attach;$('history-photo').onchange=attach;$('history-file').onchange=attach;
 function choose(row){const panel=$('private-study-attachments');if(panel)panel.open=false;access.value=['all','selected'].includes(row?.herbAccess)?row.herbAccess:'admin';checks().forEach(x=>x.checked=(row?.herbMembers||[]).includes(x.value));access.onchange();draft=Array.isArray(row?.anexos)?[...row.anexos]:[];drawAttachments();selected=row?.id||null;title.value=row?.titulo||'';body.value=row?.texto||'';feedback.textContent='';}
 function canSwitch(){const old=entries().find(x=>x.id===selected);if(busy)return false;return (access.value===(old?.herbAccess||'admin')&&JSON.stringify(chosen().sort())===JSON.stringify([...(old?.herbMembers||[])].sort())&&JSON.stringify(draft)===JSON.stringify(old?.anexos||[])&&title.value===(old?.titulo||'')&&body.value===(old?.texto||''))||confirm('Descartar alterações não salvas?');}
@@ -2020,12 +2036,26 @@ window.GESTAO_STORAGE_OPEN=async source=>{
  if(await storageHash(data)!==match[1])throw Error('Falha na conferência do arquivo.');
  return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Falha na leitura do arquivo.'));reader.readAsDataURL(data);});
 };
+function gestaoUploadError(error,file){
+ const code=Number(error?.statusCode||error?.status), detail=[error?.error,error?.code,error?.message].filter(Boolean).join(' ');
+ const mb=(file.size/1000000).toLocaleString('pt-BR',{maximumFractionDigits:1});
+ if(code===413||/EntityTooLarge|too large|exceeded.*(?:size|limit)|payload.*large/i.test(detail))return Error('O arquivo tem '+mb+' MB e ultrapassa o limite da nuvem. Reduza ou divida o arquivo e tente novamente.');
+ if(code===401||code===403||/not authorized|forbidden|invalidjwt|row.level security/i.test(detail))return Error('O envio não foi autorizado. Entre novamente como administrador.');
+ return Error(error?.message||'Não foi possível enviar o arquivo à nuvem. Tente novamente.');
+}
 window.GESTAO_STORAGE_UPLOAD=async file=>{
  if(role!=='admin'||desktopAdmin)throw Error('Somente o administrador pode enviar arquivos.');
  if(file.size>500*1024*1024)throw Error('Limite de 500 MB por arquivo.');
  const digest=await storageHash(file),path='sha256/'+digest;
  let result=await storageBucket.download(path);
- if(result.error||!result.data){const sent=await storageBucket.upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});result=await storageBucket.download(path);if(result.error||!result.data)throw Error(sent.error?.message||result.error?.message||'Não foi possível confirmar o arquivo na nuvem.');}
+ if(result.error||!result.data){
+  let sent;
+  try{sent=await storageBucket.upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});}
+  catch(error){throw gestaoUploadError(error,file);}
+  if(sent.error&&Number(sent.error.statusCode||sent.error.status)!==409&&!/already exists|duplicate/i.test(sent.error.message||''))throw gestaoUploadError(sent.error,file);
+  result=await storageBucket.download(path);
+  if(result.error||!result.data)throw Error('Não foi possível confirmar o arquivo na nuvem. Tente anexá-lo novamente.');
+ }
  if(result.data.size!==file.size||await storageHash(result.data)!==digest)throw Error('O arquivo enviado não passou na conferência.');
  return 'gestao-storage:'+digest;
 };
