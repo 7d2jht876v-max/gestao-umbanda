@@ -3330,8 +3330,11 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
 (()=> {
  const selector='.debt-attachment-preview', synth=window.speechSynthesis;
  let active=null;
+ function mediaRoute(){try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){} }
+ function testAudio(status){if(!synth){status.textContent='Leitor de voz indisponível neste navegador.';return;}stop();mediaRoute();const u=new SpeechSynthesisUtterance('Teste de áudio. Você está ouvindo o leitor do Templo Xangô.');u.lang='pt-BR';u.volume=1;const v=voice();if(v)u.voice=v;window.gestaoAudioTest=u;u.onstart=()=>{status.textContent='Teste de voz em reprodução. Confira o volume de mídia e a saída Bluetooth.';};u.onend=()=>{status.textContent='Teste concluído. Se não ouviu, confira a saída de áudio na Central de Controle.';window.gestaoAudioTest=null;};u.onerror=e=>{status.textContent='Falha no teste: '+e.error;window.gestaoAudioTest=null;};synth.resume();synth.speak(u);}
+ synth?.getVoices();
  function stop(){if(active){const old=active;old.cancelled=true;old.status.textContent='Leitura encerrada.';active=null;old.release?.();old.iterator?.return().catch(()=>{});}synth?.cancel();}
- function voice(){return synth.getVoices().find(v=>/^pt[-_]BR$/i.test(v.lang)&&/luciana|fernanda|maria|francisca|female|feminina|helena|vitoria|vitória/i.test(v.name))||synth.getVoices().find(v=>/^pt[-_]BR$/i.test(v.lang));}
+ function voice(){const vs=synth.getVoices().filter(v=>/^pt[-_]BR$/i.test(v.lang));return vs.find(v=>v.localService&&/luciana|fernanda|maria|francisca|female|feminina|helena|vitoria|vitória/i.test(v.name))||vs.find(v=>v.localService)||vs.find(v=>/luciana|fernanda|maria|francisca|female|feminina|helena|vitoria|vitória/i.test(v.name))||vs[0];}
  function button(label,fn){const b=document.createElement('button');b.type='button';b.className='drive-link';b.style.cssText='background:#70452d;color:#ffdf35;font-weight:bold';b.textContent=label;b.onclick=fn;return b;}
  async function* pages(url,name){
   if(window.GESTAO_STORAGE_REF?.(url))url=await window.GESTAO_STORAGE_OPEN(url);
@@ -3386,7 +3389,7 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
    launch.hidden=false;launch.style.display='';
    launch.onclick=()=>{
     if(active!==state||state.cancelled||state.running)return;
-    state.running=true;launch.hidden=true;launch.style.display='none';
+    mediaRoute();synth.resume();state.running=true;launch.hidden=true;launch.style.display='none';
     // First actual text is spoken synchronously inside the user's tap, not after fetch.
     const first=speak(state,state.chunks[state.index]);
     void (async()=>{try{
@@ -3411,8 +3414,8 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
    const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin:10px 0;display:none;flex-wrap:wrap;gap:8px;align-items:center';
    const status=document.createElement('div');status.setAttribute('role','status');status.style.width='100%';
    const rate=document.createElement('select');rate.setAttribute('aria-label','Velocidade de leitura');for(const n of [.75,1,1.25,1.5,2]){const o=document.createElement('option');o.value=n;o.textContent=n+'×';rate.append(o);}rate.value='1';
-   const start=button('🔊 Ouvir conteúdo',()=>{panel.hidden=false;panel.style.display='flex';void play(card,link,panel,status,rate);});start.dataset.audioReader='';
-   const launch=button('▶ Iniciar áudio',()=>{});launch.dataset.startVoice='';launch.hidden=true;launch.style.display='none';panel.append(launch);panel.append(button('⏸ Pausar',()=>{if(active?.card===card)synth.pause();}),button('▶ Continuar',()=>{if(active?.card===card)synth.resume();}),button('⏹ Parar',()=>{if(active?.card===card)stop();}),rate,status);
+   const start=button('🔊 Ouvir conteúdo',()=>{mediaRoute();panel.hidden=false;panel.style.display='flex';void play(card,link,panel,status,rate);});start.dataset.audioReader='';
+   const launch=button('▶ Iniciar áudio',()=>{});launch.dataset.startVoice='';launch.hidden=true;launch.style.display='none';panel.append(launch);const help=document.createElement('small');help.textContent='Som pelo celular, caixa Bluetooth ou carro: escolha a saída na Central de Controle do iPhone e aumente o volume de mídia.';help.style.width='100%';panel.append(button('🔊 Testar som',()=>testAudio(status)),help);panel.append(button('⏸ Pausar',()=>{if(active?.card===card)synth.pause();}),button('▶ Continuar',()=>{if(active?.card===card)synth.resume();}),button('⏹ Parar',()=>{if(active?.card===card)stop();}),rate,status);
    link.after(start);link.parentElement.after(panel);
   }
  }
