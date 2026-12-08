@@ -2030,10 +2030,15 @@ const storageRef=/^gestao-storage:([a-f0-9]{64})$/;
 const storageBucket=client.storage.from('gestao-umbanda-arquivos');
 async function storageHash(blob){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');}
 window.GESTAO_STORAGE_REF=source=>typeof source==='string'&&storageRef.test(source);
-window.GESTAO_STORAGE_OPEN=async source=>{
- const match=storageRef.exec(String(source));if(!match)return source;
+window.GESTAO_STORAGE_BLOB=async source=>{
+ const match=storageRef.exec(String(source));if(!match)throw Error('Referência de arquivo inválida.');
  const {data,error}=await storageBucket.download('sha256/'+match[1]);if(error||!data)throw Error('Não foi possível abrir o arquivo privado. Confira a conexão e tente novamente.');
  if(await storageHash(data)!==match[1])throw Error('Falha na conferência do arquivo.');
+ return data;
+};
+window.GESTAO_STORAGE_OPEN=async source=>{
+ if(!window.GESTAO_STORAGE_REF(source))return source;
+ const data=await window.GESTAO_STORAGE_BLOB(source);
  return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Falha na leitura do arquivo.'));reader.readAsDataURL(data);});
 };
 function gestaoUploadError(error,file){
@@ -3364,18 +3369,22 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
  let active=null;
  function mediaRoute(){try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch{}}
  function button(label,fn){const b=document.createElement('button');b.type='button';b.className='drive-link';b.style.cssText='background:#70452d;color:#ffdf35;font-weight:bold';b.textContent=label;b.onclick=fn;return b;}
- async function* pages(url,name,firstPage=1){
-  if(window.GESTAO_STORAGE_REF?.(url))url=await window.GESTAO_STORAGE_OPEN(url);
-  const response=await fetch(url);if(!response.ok)throw Error('Não foi possível abrir o arquivo.');
+ async function* pages(url,name,firstPage=1,onProgress=()=>{}){
+  onProgress('Abrindo o arquivo…');
+  let response;
+  if(window.GESTAO_STORAGE_REF?.(url))response=await window.GESTAO_STORAGE_BLOB(url);
+  else{response=await fetch(url);if(!response.ok)throw Error('Não foi possível abrir o arquivo.');}
   if(/\.pdf$/i.test(name)||/^data:application\/pdf/i.test(url)){
    const root='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';
    const lib=await import(root+'pdf.mjs');lib.GlobalWorkerOptions.workerSrc=root+'pdf.worker.mjs';
    const task=lib.getDocument({data:new Uint8Array(await response.arrayBuffer()),isEvalSupported:false});
    let worker;try{const doc=await task.promise;
    for(let i=Math.min(Math.max(firstPage,1),doc.numPages);i<=doc.numPages;i++){
+    onProgress('Preparando página '+i+' de '+doc.numPages+'…');
     const page=await doc.getPage(i);const content=await page.getTextContent();
     let text=content.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('').trim();
     if(!text){
+     onProgress('Reconhecendo texto da página '+i+' de '+doc.numPages+'…');
      if(!worker){
       if(!window.Tesseract)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';script.onload=resolve;script.onerror=()=>reject(Error('Reconhecimento de texto indisponível'));document.head.append(script);});
       worker=await window.Tesseract.createWorker('por');
@@ -3399,13 +3408,13 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
   const clear=()=>{if(pending)clearTimeout(pending.timer);const p=pending;pending=null;return p;};
   const close=(reason='Leitura encerrada.')=>{if(closed)return;closed=true;worker.terminate();clear()?.reject(Error(reason));};
   worker.onmessage=e=>{if(!pending||e.data?.id!==pending.id)return;if(typeof e.data.progress==='number'){onProgress(e.data.progress);return;}const p=clear();if(e.data.error)p.reject(Error(e.data.error));else p.resolve(e.data.wav);};
-  worker.onerror=()=>close(mode==='natural'?'Não foi possível carregar a voz natural. Tente novamente ou use Leitura pelo iPhone.':'Não foi possível carregar a voz leve. Use Leitura pelo iPhone ou tente novamente.');
+  worker.onerror=()=>close(mode==='natural'?'Não foi possível carregar a voz natural.':'Não foi possível carregar a voz local.');
   return {
    close,
    make(text){return new Promise((resolve,reject)=>{
     if(closed||pending){reject(Error('Leitor local indisponível.'));return;}
     const id=++nextId;
-    pending={id,resolve,reject,timer:setTimeout(()=>close(mode==='natural'?'A voz natural demorou a responder. Tente no Wi-Fi ou use Leitura pelo iPhone.':'A voz local demorou a responder. Tente novamente.'),mode==='natural'?150000:20000)};
+    pending={id,resolve,reject,timer:setTimeout(()=>close(mode==='natural'?'A voz natural demorou a responder.':'A voz local demorou a responder. Tente novamente.'),mode==='natural'?65000:25000)};
     worker.postMessage({id,text});
    });}
   };
@@ -3446,7 +3455,7 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
   return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
  }
  async function* passages(source,mode,resume){
-  const segmenter=mode==='natural'&&typeof Intl.Segmenter==='function'?new Intl.Segmenter('pt-BR',{granularity:'sentence'}):null;
+  const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('pt-BR',{granularity:'sentence'}):null;
   for await(const page of source){
    const pageNumber=page.pageNumber||1;
    const resumeOnPage=resume?.page===pageNumber;
@@ -3470,7 +3479,7 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
   if(!state?.clip||state.seekPending>0||!(state.audio.currentTime>0||finished))return false;
   if(!force&&Date.now()-state.lastSaved<1600)return false;
   state.lastSaved=Date.now();
-  savePosition(state.key,{page:state.clip.page,part:state.clip.part,seconds:Number(state.audio.currentTime.toFixed(2)),finishedPart:!!finished});
+  savePosition(state.key,{page:state.clip.page,part:state.clip.part,seconds:Number(state.audio.currentTime.toFixed(2)),voice:state.clip.voice,finishedPart:!!finished});
   return !!state.key;
  }
  function stop(message,completed=false){
@@ -3480,7 +3489,7 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
   active=null;state.closed=true;
   state.channel?.close();state.iterator?.return().catch(()=>{});
   state.audio.pause();state.audio.removeAttribute('src');state.audio.load();state.audio.hidden=true;
-  state.playNow.hidden=true;state.stopButton.hidden=true;
+  state.playNow.hidden=false;state.stopButton.hidden=true;
   if(state.url)URL.revokeObjectURL(state.url);
   state.status.textContent=message||(saved?'Leitura parada. O ponto foi salvo neste aparelho.':'Leitura parada.');
   state.syncBookmark();
@@ -3501,8 +3510,16 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
    try{
     const next=await state.iterator.next();
     if(next.done||active!==state)return {done:true};
-    const wav=await state.channel.make(next.value.text);
-    return {clip:next.value,wav};
+    let wav;
+    try{wav=await state.channel.make(next.value.text);}
+    catch(error){
+     if(active!==state||state.closed||state.mode!=='natural')throw error;
+     state.channel.close();state.mode='light';
+     if(!state.hadAudio)state.status.textContent='Voz natural indisponível. Preparando a voz local…';
+     state.channel=workerChannel('light',()=>{});
+     wav=await state.channel.make(next.value.text);
+    }
+    return {clip:{...next.value,voice:state.mode,offset:state.resuming&&(state.resuming.voice||'natural')!==state.mode?0:next.value.offset},wav};
    }catch(error){return {error};}
   })().then(result=>(future.result=result));
   return state.future=future;
@@ -3512,7 +3529,7 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
   state.busy=true;
   try{
    const future=enqueue(state);
-   if(!future.result)state.status.textContent=state.mode==='natural'&&!state.hadAudio?'Preparando voz natural. O primeiro uso demora mais…':'Preparando o próximo trecho…';
+   if(!future.result&&state.hadAudio)state.status.textContent='Preparando o próximo trecho…';
    const next=future.result||await future.promise;
    state.future=null;
    if(active!==state)return;
@@ -3525,17 +3542,26 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
    if(previous)URL.revokeObjectURL(previous);
    state.audio.playbackRate=Number(state.rate.value);state.audio.hidden=false;state.playNow.hidden=false;
    state.status.textContent=next.clip.offset>0?'Ponto recuperado. Toque em ▶ Reproduzir.':'Áudio pronto em português do Brasil. Toque em ▶ Reproduzir.';
-   if(auto)void state.audio.play().catch(()=>{if(active===state&&state.url===url)state.status.textContent='Próximo trecho pronto. Toque em ▶ Reproduzir para continuar.';});
+   if(auto)void state.audio.play().catch(()=>{if(active===state&&state.url===url)state.status.textContent='Áudio pronto. Toque em ▶ Reproduzir para ouvir.';});
   }catch(error){if(active===state)stop('Não foi possível preparar o áudio: '+error.message);}
   finally{state.busy=false;}
  }
- function begin(ui,source,key,resume,mode='natural'){
+ function preferredVoice(){
+  return /Android/i.test(navigator.userAgent)||!navigator.storage?.getDirectory||!window.WebAssembly?'light':'natural';
+ }
+ function begin(ui,openSource,key,resume,mode){
   mediaRoute();
-  let state;
-  let channel;try{channel=workerChannel(mode,progress=>{if(active===state&&!state.hadAudio)ui.status.textContent='Baixando voz natural… '+progress+'%';});}catch{ui.status.textContent='Voz natural indisponível neste aparelho. Use Leitura pelo iPhone.';return;}
+  let state,channel;
+  const progress=pct=>{if(active===state&&!state.hadAudio)ui.status.textContent='Baixando voz natural… '+pct+'%';};
+  try{channel=workerChannel(mode,progress);}
+  catch{
+   try{mode='light';channel=workerChannel('light',()=>{});}
+   catch{ui.status.textContent='Áudio indisponível neste navegador. Abra o app no Chrome ou Safari.';return;}
+  }
+  const source=openSource(msg=>{if(active===state&&!state.hadAudio)ui.status.textContent=msg;});
   state={...ui,key,resuming:resume,channel,mode,iterator:passages(source,mode,resume),label:'Conteúdo',hadAudio:false,busy:false,closed:false,url:null,seekPending:0,lastSaved:0,finishedPart:false};
   active=state;state.stopButton.hidden=false;
-  void prepare(state,false);
+  void prepare(state,true);
  }
  function scan(){
   if(active&&(!active.card.isConnected||active.card.closest('[hidden]')||active.card.getClientRects().length===0))stop();
@@ -3550,15 +3576,16 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
    const rate=document.createElement('select');rate.setAttribute('aria-label','Velocidade da leitura');for(const n of [.75,1,1.25,1.5,2]){const o=document.createElement('option');o.value=n;o.textContent=n+'×';rate.append(o);}rate.value='1';rate.onchange=()=>{audio.playbackRate=Number(rate.value);};
    const stopButton=button('⏹ Parar',()=>{if(active?.card===card)stop();});stopButton.hidden=true;
    const playNow=button('▶ Reproduzir',()=>{
-    if(active?.card!==card||!active.hadAudio)return;
+    if(active?.card!==card){void startDocument(true);return;}
+    if(!active.hadAudio)return;
     mediaRoute();void audio.play().catch(()=>{status.textContent='Toque no botão de reprodução do player e confira o volume de mídia.';});
-   });playNow.hidden=true;
+   });playNow.hidden=false;
    const sourceUrl=link.getAttribute('href')||'';
    let keyPromise,opening=false;
    const keyFor=()=>keyPromise??=(fileReadingKey(sourceUrl,name).catch(()=>null));
    const syncBookmark=async()=>{
     const bookmark=getPosition(await keyFor());
-    natural.textContent=bookmark?'▶ Retomar leitura':'🎙️ Voz natural';
+    natural.textContent='🎙️ Voz natural';playNow.textContent=bookmark&&active?.card!==card?'▶ Retomar leitura':'▶ Reproduzir';
     restart.hidden=!bookmark;
    };
    const ui={card,status,audio,rate,stopButton,playNow,syncBookmark};
@@ -3574,35 +3601,36 @@ if(/^#(?:rf-|ficha-radiestesia|avaliacao-radiestesia)/.test(location.hash)){cons
     if(active?.card!==card)return;
     active.finishedPart=true;remember(active,true,true);playNow.hidden=true;void prepare(active,true);
    });
-   audio.addEventListener('error',()=>{if(active?.card===card&&active.url)stop('O aparelho não conseguiu abrir o áudio. Use Leitura pelo iPhone.');});
+   audio.addEventListener('error',()=>{if(active?.card===card&&active.url)stop('O aparelho não conseguiu abrir o áudio. Tente abrir o app no Chrome ou Safari.');});
    const show=()=>{panel.hidden=false;panel.style.display='flex';void syncBookmark();};
-   const startDocument=async resume=>{
+   const startDocument=async (resume,mode=preferredVoice())=>{
     if(opening)return;
-    opening=true;show();stop();
+    mediaRoute();opening=true;show();stop();
     status.textContent='Preparando leitura…';
     try{
      const key=await keyFor();if(!card.isConnected||card.closest('[hidden]'))return;
      const bookmark=resume?getPosition(key):null;
      if(!resume)savePosition(key,null);
-     begin(ui,pages(sourceUrl,name,bookmark?.page||1),key,bookmark);
+     begin(ui,onProgress=>pages(sourceUrl,name,bookmark?.page||1,onProgress),key,bookmark,mode);
      void syncBookmark();
     }finally{opening=false;}
    };
-   const start=button('🔊 Ouvir conteúdo',show);start.dataset.audioReader='local-v5';
-   const natural=button('🎙️ Voz natural',()=>void startDocument(true));
+   const start=button('🔊 Ouvir conteúdo',()=>{show();if(active?.card!==card)void startDocument(true);});start.dataset.audioReader='local-v6';
+   const natural=button('🎙️ Voz natural',()=>void startDocument(true,'natural'));
    const restart=button('↻ Ler do início',()=>void startDocument(false));restart.hidden=true;
-   const naturalHelp=document.createElement('small');naturalHelp.style.width='100%';naturalHelp.textContent='Voz natural: gratuita e masculina em português do Brasil. O primeiro uso baixa cerca de 100 MB; prefira Wi-Fi.';
-   const native=button('📖 Leitura pelo iPhone',async()=>{
+   const naturalHelp=document.createElement('small');naturalHelp.style.width='100%';naturalHelp.textContent='A voz local começa sem baixar o pacote grande. Para usar voz natural, prefira Wi-Fi no primeiro uso.';
+   const appleTouch=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+   const native=button(appleTouch?'📖 Leitura pelo iPhone/iPad':'📖 Mostrar texto',async()=>{
     stop();
     let area=panel.querySelector('[data-native-reading]');
     if(area){area.hidden=!area.hidden;return;}
     area=document.createElement('div');area.dataset.nativeReading='';area.style.cssText='width:100%;background:white;color:black;padding:12px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text';
-    const instructions=document.createElement('p');instructions.textContent='No iPhone, ative Falar Conteúdo da Tela em Ajustes > Acessibilidade > Leitura e Fala. Depois deslize dois dedos de cima para baixo. A voz e a saída de áudio são escolhidas no iPhone.';
+    const instructions=document.createElement('p');instructions.textContent=appleTouch?'No iPhone ou iPad, ative Falar Conteúdo da Tela em Ajustes > Acessibilidade > Leitura e Fala. Depois deslize dois dedos de cima para baixo. A voz e a saída de áudio são escolhidas no aparelho.':'O texto disponível no arquivo aparece abaixo.';
     const body=document.createElement('div');body.textContent='Extraindo texto…';area.append(instructions,body);panel.append(area);
     area.prepend(button('Fechar texto',()=>area.remove()));
     try{let count=0;for await(const page of pages(link.getAttribute('href'),name)){if(!area.isConnected)break;if(!count)body.textContent='';const heading=document.createElement('h3');heading.textContent=page.label;const text=document.createElement('p');text.textContent=page.text||'';body.append(heading,text);count++;}if(area.isConnected&&!count)body.textContent='Nenhum texto disponível.';}catch(error){if(area.isConnected)body.textContent='Não foi possível extrair o texto: '+error.message;}
    });
-   const help=document.createElement('small');help.textContent='Voz masculina em português do Brasil. O leitor não traduz o texto original. Para ouvir no viva-voz, selecione o Bluetooth como saída de mídia na Central de Controle.';help.style.width='100%';
+   const help=document.createElement('small');help.textContent='Voz masculina em português do Brasil. O leitor não traduz o texto original. Para ouvir no viva-voz, selecione o Bluetooth como saída de mídia no aparelho.';help.style.width='100%';
    panel.append(natural,restart,naturalHelp,playNow,audio,stopButton,rate,native,status,help);
    link.after(start);link.parentElement.after(panel);
   }
