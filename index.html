@@ -2343,7 +2343,12 @@ pontosOrixas:visibleOrixaPoints.map(r=>pick(r,['orixa','imagem','significado']))
 };
 }
 
+let refreshVisibleMediumFinance=null;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisibleMediumFinance?.();});
+window.addEventListener('pageshow',event=>{if(event.persisted)refreshVisibleMediumFinance?.();});
+
 async function showMediumPortal(){
+refreshVisibleMediumFinance=null;
 setAccess(false);
 controls.replaceChildren();
 const holder=document.createElement('div');holder.className='portal-medium';controls.append(holder);
@@ -2431,23 +2436,36 @@ target.append(grid);
 if(pending===0&&upcoming===0&&camarinha===0&&!financeRows.length&&!ownCamarinhas.length){const note=document.createElement('p');note.textContent='Nenhum lançamento financeiro publicado.';target.append(note);}
 const btn=document.createElement('button');btn.type='button';btn.textContent='Ver financeiro completo';btn.onclick=()=>buttons[sections.indexOf(summary)].click();target.append(btn);
 }
-const ownDues=Array.isArray(d.mensalidades)?d.mensalidades:[];
 const currency=amount=>amount.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const cents=value=>{const raw=String(value??'').replace(/R\$/g,'').replace(/\s/g,'');const amount=Number(raw.includes(',')?raw.replace(/\./g,'').replace(',','.'): /^\d{1,3}(\.\d{3})+$/.test(raw)?raw.replace(/\./g,''):raw);return Number.isFinite(amount)?Math.round(amount*100):0;};
-const ownFinance=Array.isArray(d.financeiro)?d.financeiro:[];
 const financeSummary=document.createElement('div');financeSummary.className='portal-entry';const financeHeading=document.createElement('h4');financeHeading.textContent='Meu resumo financeiro';financeSummary.append(financeHeading);summary.append(financeSummary);
 
-const financeRows=Array.isArray(d.resumoFinanceiro)?d.resumoFinanceiro:[...ownFinance,...ownDues.map(row=>({...row,tipo:'Mensalidade',pagamento:row.status==='Pago'?'Sim':row.status==='Pendente'?'Não':''}))];
-
-const ownCamarinhas=Array.isArray(d.camarinhasResumo)?d.camarinhasResumo:[];
-if(ownCamarinhas.length){
+const financeRowsFrom=source=>Array.isArray(source.resumoFinanceiro)?source.resumoFinanceiro:[
+ ...(Array.isArray(source.financeiro)?source.financeiro:[]),
+ ...(Array.isArray(source.mensalidades)?source.mensalidades:[]).map(row=>({...row,tipo:'Mensalidade',pagamento:row.status==='Pago'?'Sim':row.status==='Pendente'?'Não':''}))
+];
+let financeRows=financeRowsFrom(d);
+let ownCamarinhas=Array.isArray(d.camarinhasResumo)?d.camarinhasResumo:[];
+let financeVersion=rows?.[0]?.atualizado_em||'';
+let financeRefreshing=false,financeLastCheck=0;
+const financeSyncTools=document.createElement('div');financeSyncTools.className='medium-actions';financeSummary.append(financeSyncTools);
+const financeRetry=document.createElement('button');financeRetry.type='button';financeRetry.textContent='↻ Atualizar financeiro';
+const financeSyncStatus=document.createElement('p');financeSyncStatus.className='muted';financeSyncStatus.setAttribute('role','status');
+financeSyncTools.append(financeRetry,financeSyncStatus);
+const camarinhaDetailHost=document.createElement('div');financeSummary.append(camarinhaDetailHost);
+function drawCamarinhaDetail(){
+const previousFilter=camarinhaDetailHost.querySelector('select')?.value;
+const previousSearch=camarinhaDetailHost.querySelector('input[type=search]')?.value||'';
+camarinhaDetailHost.replaceChildren();
+if(!ownCamarinhas.length)return;
 const detail=document.createElement('div');detail.className='portal-entry';
 const title=document.createElement('h4');title.textContent='Minhas Camarinhas – Resumo';title.style.cssText='background:#71310f;color:white;border-radius:12px;padding:12px;text-align:center';detail.append(title);
 const controls=document.createElement('div');controls.style.cssText='display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0;padding:10px;background:#fff3e3;border-radius:12px';
 const filterLabel=document.createElement('label');filterLabel.textContent='Filtro: ';filterLabel.style.fontWeight='bold';
 const filter=document.createElement('select');filter.setAttribute('aria-label','Filtrar camarinhas');
 [['all','Todas'],['pending','Falta para quitar'],['paid','Apenas pagas'],...ownCamarinhas.map((x,i)=>['item-'+i,String(x.nome||'Camarinha '+(i+1))])].forEach(([v,t])=>filter.add(new Option(t,v)));
-filterLabel.append(filter);const search=document.createElement('input');search.type='search';search.placeholder='Buscar camarinha...';search.setAttribute('aria-label','Buscar camarinha');search.style.cssText='flex:1;min-width:150px;max-width:320px';controls.append(filterLabel,search);detail.append(controls);
+if(previousFilter&&Array.from(filter.options).some(opt=>opt.value===previousFilter))filter.value=previousFilter;
+filterLabel.append(filter);const search=document.createElement('input');search.type='search';search.value=previousSearch;search.placeholder='Buscar camarinha...';search.setAttribute('aria-label','Buscar camarinha');search.style.cssText='flex:1;min-width:150px;max-width:320px';controls.append(filterLabel,search);detail.append(controls);
 const list=document.createElement('div');detail.append(list);
 const renderCamarinhas=()=>{list.replaceChildren();let visible=0;
 ownCamarinhas.forEach((item,i)=>{const total=Math.max(0,Number(item.valor)||0),paid=Math.min(total,Math.max(0,Number(item.pago)||0)),remaining=Math.max(0,total-paid),state=String(item.status||'').trim().toLocaleLowerCase('pt-BR'),isUpcoming=state==='a vencer'||state==='sem confirmação'||state==='sem confirmacao',pending=isUpcoming?0:remaining,upcoming=isUpcoming?remaining:0;
@@ -2466,14 +2484,18 @@ amounts.append(amount,paidLine,pendingLine);card.append(heading,amounts);list.ap
 });
 if(!visible){const empty=document.createElement('p');empty.className='muted';empty.textContent='Nenhuma camarinha encontrada para este filtro.';list.append(empty);}
 };
-filter.addEventListener('change',renderCamarinhas);search.addEventListener('input',renderCamarinhas);renderCamarinhas();financeSummary.append(detail);
+filter.addEventListener('change',renderCamarinhas);search.addEventListener('input',renderCamarinhas);renderCamarinhas();camarinhaDetailHost.append(detail);
 }
 const categories=['Mensalidade','Sessão Exu','Sessão cigana','Sessão Cosme','Segurança do ano','Ancestrais','Camarinhas','Gastos loja'];
 const currentYear=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric'}).format(new Date());
 const yearLabel=document.createElement('label');yearLabel.textContent='Ano do resumo';
 const yearSelect=document.createElement('select');yearSelect.setAttribute('aria-label','Ano do meu resumo');
+function updateFinanceYears(){
+const selected=yearSelect.value||currentYear;
 const years=[...new Set([currentYear,...financeRows.map(row=>String(row.mes||row.data||'').match(/^(\d{4})(?:-|$)/)?.[1]).filter(Boolean)])].sort();
-for(const year of years)yearSelect.add(new Option(year,year));yearSelect.value=currentYear;
+yearSelect.replaceChildren(...years.map(year=>new Option(year,year)));
+yearSelect.value=years.includes(selected)?selected:currentYear;
+}
 yearLabel.append(yearSelect);financeSummary.append(yearLabel);
 const periodNote=document.createElement('p');periodNote.className='muted';periodNote.textContent='Valores do ano selecionado. Camarinhas inclui os nove campos, sem filtro de ano.';financeSummary.append(periodNote);
 const financialGrid=document.createElement('div');financialGrid.className='medium-finance-grid my-finance-summary-grid';financeSummary.append(financialGrid);
@@ -2497,7 +2519,45 @@ if(category!=='Camarinhas')totalPaid+=paid;
 addLine(totalsBox,'Total pendente',currency(totalPending/100));addLine(totalsBox,'Total a vencer / sem confirmação',currency(totalUpcoming/100));addLine(totalsBox,'Total geral (sem camarinhas)',currency((totalPaid+totalPending+totalUpcoming)/100));addLine(totalsBox,'Camarinhas — falta para quitar',currency(totalCamarinhaBalance/100));addLine(totalsBox,'Camarinhas — total',currency((totalCamarinhaPaid+totalCamarinhaBalance)/100));
 renderCompactFinance(financeTop,totalPaid,totalPending,totalUpcoming,totalCamarinhaBalance);
 }
-yearSelect.onchange=drawMyFinanceSummary;drawMyFinanceSummary();
+function markFinanceVersion(){
+ const timestamp=new Date(financeVersion||'');
+ financeSyncStatus.textContent=Number.isNaN(timestamp.getTime())?'':'Publicado em '+timestamp.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});
+}
+async function refreshMemberFinance(force=false){
+ if(!holder.isConnected||financeRefreshing||(!force&&Date.now()-financeLastCheck<5000))return;
+ financeRefreshing=true;financeRetry.disabled=true;
+ if(!summary.hidden||force)financeSyncStatus.textContent='Conferindo a publicação mais recente…';
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),15000);
+ try{
+  const {data:freshRows,error:fetchError}=await client.from('portal_mediuns')
+  .select('atualizado_em,resumoFinanceiro:dados->resumoFinanceiro,mensalidades:dados->mensalidades,financeiro:dados->financeiro,camarinhasResumo:dados->camarinhasResumo')
+  .eq('email',user.email.toLowerCase()).limit(1).abortSignal(abort.signal);
+  const {data:active,error:sessionError}=await client.auth.getSession();
+  if(!holder.isConnected||sessionError||active?.session?.user?.id!==user.id)return;
+  if(fetchError)throw fetchError;
+  const fresh=freshRows?.[0];
+  if(!fresh){financeSyncStatus.textContent='Não foi possível localizar uma publicação. A tela mantém os últimos valores carregados.';return;}
+  financeLastCheck=Date.now();
+  const freshVersion=fresh.atualizado_em||'';
+  if(!(Date.parse(freshVersion)<Date.parse(financeVersion))){
+   const latestRows=financeRowsFrom(fresh),latestCamarinhas=Array.isArray(fresh.camarinhasResumo)?fresh.camarinhasResumo:[];
+   const rowsChanged=JSON.stringify(latestRows)!==JSON.stringify(financeRows);
+   const camarinhaChanged=JSON.stringify(latestCamarinhas)!==JSON.stringify(ownCamarinhas);
+   financeVersion=freshVersion;
+   financeRows=latestRows;ownCamarinhas=latestCamarinhas;
+   if(camarinhaChanged)drawCamarinhaDetail();
+   if(rowsChanged)updateFinanceYears();
+   if(rowsChanged||camarinhaChanged)drawMyFinanceSummary();
+  }
+  markFinanceVersion();
+ }catch(error){
+  if(holder.isConnected)financeSyncStatus.textContent='Não foi possível atualizar agora. A tela mantém os últimos valores carregados.';
+ }finally{clearTimeout(timer);financeRefreshing=false;financeRetry.disabled=false;}
+}
+financeRetry.onclick=()=>void refreshMemberFinance(true);
+yearSelect.onchange=drawMyFinanceSummary;
+drawCamarinhaDetail();updateFinanceYears();drawMyFinanceSummary();markFinanceVersion();
+refreshVisibleMediumFinance=()=>{if(holder.isConnected&&(!summary.hidden||!financeTop.hidden))void refreshMemberFinance();};
 const profile=panel('👤 Meu cadastro');
 const fields=[['nome','Nome'],['email','E-mail'],['telefone','Telefone'],['dataBatizado','Data do batizado'],['guardiao','Guardião'],['nomeIniciatico','Nome iniciático'],['segurancaAno','Segurança do ano'],['sessaoAncestrais','Sessão ancestrais'],['cabeca','Orixá de cabeça'],['corpo','Orixá de corpo'],['cura','Doutor(a) da cura'],['pretosVelhos','Pretos velhos'],['marinheiros','Marinheiros'],['caboclos','Caboclos'],['ogum','Ogum'],['boiadeiros','Boiadeiros'],['eres','Erês'],['ciganos','Ciganos'],['entrada','Entrada no templo'],['orixaIniciado1','Elegbará — iniciado'],['orixaIniciado2','Ogum — iniciado'],['orixaIniciado3','Iansã — iniciado'],['orixaIniciado4','Xangô — iniciado'],['orixaIniciado5','Obaluaê — iniciado'],['orixaIniciado6','Oxóssi — iniciado'],['orixaIniciado7','Nanã — iniciado'],['orixaIniciado8','Obá — iniciado'],['orixaIniciado9','Ewá — iniciado'],['orixaIniciado10','Oxum — iniciado'],['orixaIniciado11','Yemanjá — iniciado'],['orixaIniciado12','Oxumaré — iniciado'],['orixaIniciado13','Logun Edé — iniciado'],['orixaIniciado14','Oxalá — iniciado'],['orixaIniciado15','Ossaim — iniciado'],['funcao','Função / observações'],['valorMensalidade','Valor da mensalidade'],['situacaoMensalidade','Situação da mensalidade'],['referenciaMensalidade','Mês de referência'],['observacaoFinanceira','Observações financeiras']];
 
@@ -2746,7 +2806,7 @@ buttons.forEach((button,i)=>{
 const original=button.onclick;const title=button.textContent;const match=title.match(/^(\S+)\s+(.+)$/u);makeTile(button,match?match[1]:'📄',match?match[2]:title);if(button.dataset.awaitingRelease==='true'){const hint=document.createElement('span');hint.className='mp-release-hint';hint.textContent='🔒 Aguardando liberação';button.append(hint);}
 if(sections[i]===summary||/mensalidades/i.test(title))financeItems.push(button);
 else (entries.find(entry=>entry.pattern.test(title))||extra).items.push(button);
-button.onclick=()=>{home.hidden=true;sub.hidden=true;back.hidden=false;financeTop.hidden=true;menuHeading.textContent=match?match[2]:title;original();sections[i].scrollIntoView({block:'start',behavior:'auto'});};
+button.onclick=()=>{home.hidden=true;sub.hidden=true;back.hidden=false;financeTop.hidden=true;menuHeading.textContent=match?match[2]:title;original();if(sections[i]===summary)void refreshMemberFinance();sections[i].scrollIntoView({block:'start',behavior:'auto'});};
 });
 for(const entry of [...entries,extra]){if(!entry.items.length)continue;const tile=document.createElement('button');tile.type='button';makeTile(tile,entry.icon,entry.title);tile.onclick=()=>{if((entry.title==='Meu perfil'||entry.title==='Mural de eventos')&&entry.items.length===1){entry.items[0].click();return;}showCategory(entry);};home.append(tile);}
 const monthly=financeItems.find(b=>b!==buttons[sections.indexOf(summary)]);
