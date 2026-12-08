@@ -94,38 +94,38 @@
   // Atualiza o aplicativo instalado ao abrir ou retornar a ele.
   // Não altera dados, credenciais ou mecanismos de sincronização.
   if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
-  let refreshing = false;
-  let registration;
-  const check = () => {
-    if (document.visibilityState !== 'visible' || !registration) return;
-    registration.update().catch(() => {});
-  };
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (refreshing) return;
-    refreshing = true;
-    // Evita recarregar uma tela com campos sendo editados.
-    const active = document.activeElement;
-    const editing = active && (active.matches('input,textarea,select,[contenteditable="true"]'));
-    if (!editing) location.reload();
-    else refreshing = false;
-  });
-  navigator.serviceWorker.register('./sw.js').then(reg => {
-    registration = reg;
-    const activate = () => {
-      if (reg.waiting && navigator.serviceWorker.controller) {
-        reg.waiting.postMessage('ACTIVATE_UPDATE');
+  let registration, pending=false, checking=false, refreshing=false, baseline=null;
+  const busy=()=>window.GESTAO_UNSAVED_FORM||document.querySelector('#save-entry[data-saving="true"]')||document.activeElement?.matches('input,textarea,select,[contenteditable="true"]');
+  const check=async()=>{
+    if(document.hidden||checking||!navigator.onLine)return;
+    checking=true;
+    try{
+      const url=new URL('./index.html',location.href);
+      const response=await fetch(url,{cache:'no-store'});
+      if(response.ok){
+        const bytes=await response.arrayBuffer();
+        const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+        if(baseline===null)baseline=digest;
+        else if(baseline!==digest)pending=true;
       }
-    };
-    activate();
-    reg.addEventListener('updatefound', () => {
-      const worker = reg.installing;
-      if (worker) worker.addEventListener('statechange', () => {
-        if (worker.state === 'installed') activate();
-      });
-    });
-    check();
-    document.addEventListener('visibilitychange', check);
-    window.addEventListener('pageshow', check);
-    window.addEventListener('focus', check);
-  }).catch(() => {});
+      await registration?.update();
+    }catch{}finally{checking=false;}
+    if(pending&&!busy()&&!refreshing){
+      refreshing=true;
+      try{if(window.GESTAO_STORAGE_FLUSH)await window.GESTAO_STORAGE_FLUSH();if(busy()){refreshing=false;return;}location.reload();}catch{refreshing=false;}
+    }
+  };
+  const activate=()=>{if(registration?.waiting&&!busy())registration.waiting.postMessage('ACTIVATE_UPDATE');};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{pending=true;void check();});
+  navigator.serviceWorker.register('./sw.js').then(reg=>{
+    registration=reg;activate();
+    reg.addEventListener('updatefound',()=>{const worker=reg.installing;worker?.addEventListener('statechange',()=>{if(worker.state==='installed')activate();});});
+    void check();
+  }).catch(()=>{});
+  const tick=()=>{activate();void check();};
+  setInterval(tick,60000);
+  document.addEventListener('visibilitychange',tick);
+  window.addEventListener('pageshow',tick);
+  window.addEventListener('focus',tick);
+  window.addEventListener('online',tick);
 })();
