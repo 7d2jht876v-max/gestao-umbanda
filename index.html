@@ -1341,11 +1341,11 @@ if(current===muralEventKey){renderMuralEventos();return;}
 if(current==="📂 Exercícios das camarinhas"){
 const sectionKey=current;
 const folderNames=["1 - Camarinha","2 - Camarinha","3 - Camarinha","4 - Camarinha","5 - Camarinha","6 - Camarinha 3 orixás","7 - Camarinha 3 orixás","8 - Camarinha 3 orixás","9 - Camarinha orixá do corpo + Ifá + consagração","10 - Ogam"];
-$('view').innerHTML='<div class="card"><h2>📂 Exercícios das camarinhas</h2><p class="muted">Administrador: abra uma pasta para incluir fotos e arquivos e definir os médiuns autorizados. Os anexos são enviados automaticamente. Se a conexão falhar, o envio será tentado novamente. Confira o resultado no Acesso seguro.</p><p class="muted">Storage privado: até 500 MB por arquivo.</p><div id="camarinha-exercises-folders"></div></div>';
+$('view').innerHTML='<div class="card"><h2>📂 Exercícios das camarinhas</h2><p class="muted">Administrador: abra uma pasta para incluir fotos e arquivos. Use o botão Liberar ao lado da pasta para definir os médiuns autorizados. Os anexos são enviados automaticamente. Se a conexão falhar, o envio será tentado novamente. Confira o resultado no Acesso seguro.</p><p class="muted">Storage privado: até 500 MB por arquivo.</p><div id="camarinha-exercises-folders"></div></div>';
 const host=$('camarinha-exercises-folders');
 folderNames.forEach((name,index)=>{
  const folder=String(index+1),box=document.createElement('details');box.className='card';
- const summary=document.createElement('summary');summary.textContent='📁 '+name;summary.style.cssText='font-weight:750;cursor:pointer';
+ const summary=document.createElement('summary');summary.textContent='📁 '+name;summary.style.cssText='font-weight:750;cursor:pointer;padding-right:110px;min-height:44px;overflow-wrap:anywhere';
  const photo=document.createElement('input');photo.type='file';photo.accept='image/*';photo.multiple=true;photo.hidden=true;photo.setAttribute('aria-label','Fotos — '+name);
  const file=document.createElement('input');file.type='file';file.multiple=true;file.hidden=true;file.setAttribute('aria-label','Arquivos — '+name);
  const buttons=document.createElement('div');buttons.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:15px 0';
@@ -1412,7 +1412,7 @@ folderNames.forEach((name,index)=>{
  all.onclick=()=>{const checked=!checks.every(c=>c.checked);checks.forEach(c=>c.checked=checked);};
  const apply=document.createElement('button');apply.type='button';apply.textContent='Salvar liberação da pasta';const feedback=document.createElement('p');feedback.setAttribute('role','status');access.append(apply,feedback);
  apply.onclick=async()=>{apply.disabled=true;const old=data[permissionKey];const row={id:'folder-'+folder,pasta:folder,members:checks.filter(c=>c.checked).map(c=>c.value),updatedAt:new Date().toISOString()};try{data[permissionKey]=(Array.isArray(old)?old:[]).filter(r=>r.id!==row.id).concat(row);save();await verifySavedRow(permissionKey,row);feedback.textContent='Liberação salva neste aparelho. Sincronize e publique os dados individuais dos médiuns para efetivar a autorização ou revogação.';}catch(e){if(old===undefined)delete data[permissionKey];else data[permissionKey]=old;save();feedback.textContent='Falha ao salvar: '+e.message;}finally{apply.disabled=false;}};
- photo.onchange=attach;file.onchange=attach;box.append(summary,access,buttons,photo,file,status,list);host.append(box);draw();
+ const folderWrap=document.createElement('div');folderWrap.style.cssText='position:relative';const quickAccess=document.createElement('button');quickAccess.type='button';quickAccess.textContent='🔓 Liberar';quickAccess.style.cssText='position:absolute;right:16px;top:16px;z-index:1;width:auto;max-width:106px;min-height:40px;margin:0;padding:8px;font-size:13px;background:#75482e;color:#ffdf00';quickAccess.setAttribute('aria-label','Liberar para médiuns — '+name);quickAccess.onclick=()=>{box.open=true;access.open=true;access.scrollIntoView({block:'nearest',behavior:'smooth'});};photo.onchange=attach;file.onchange=attach;box.append(summary,access,buttons,photo,file,status,list);folderWrap.append(box,quickAccess);host.append(folderWrap);draw();
 });
 return;
 }
