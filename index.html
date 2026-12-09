@@ -549,7 +549,7 @@ const normalizePointMedium=value=>String(value||'').normalize('NFD').replace(/[\
 const filterGuardianPoints=(rows,medium)=>medium?rows.filter(row=>normalizePointMedium(row.medium)===normalizePointMedium(medium)):rows;
 let guardianMediumFilter='';
 const orixaPointTab='🌿 Pontos riscados orixás';
-const guardianAccessTabs=new Set(['🛡️ Pontos riscados dos guardiões','🌿 Axés','🌿 Axés orixás']);
+const guardianAccessTabs=new Set(['🛡️ Pontos riscados dos guardiões','🌿 Axés','🌿 Axés orixás','📅 Axés da semana']);
 const individualAccessTab=tab=>tab===orixaPointTab||guardianAccessTabs.has(tab);
 const pointOwnerName=value=>String(value||'').trim().toLocaleLowerCase('pt-BR');
 const pointOwner=(row,mediums)=>{
@@ -564,9 +564,9 @@ let pointAccessBusy=false;
 
 function orixaPointReleaseControl(row){
  const owner=pointOwner(row,data['👥 Médiuns']||[]);
- const allowed=owner&&(row.orixaPointReleasedTo===String(owner.id)||(current==='🌿 Axés orixás'&&row.orixaPointReleasedTo===undefined));
+ const allowed=owner&&(row.orixaPointReleasedTo===String(owner.id)||(['🌿 Axés orixás','📅 Axés da semana'].includes(current)&&row.orixaPointReleasedTo===undefined));
  return '<span data-orixa-release-control style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;vertical-align:middle"><button type="button" data-orixa-release="'+esc(row.id)+'" style="margin:0;min-height:44px;white-space:normal"'+(owner?'':' disabled')+'>'+
- (allowed?'🔒 Retirar acesso':'🔓 Liberar')+'</button><small role="status" class="muted">'+
+ (allowed?'🔒 Retirar acesso':current==='📅 Axés da semana'?'🔓 Liberar médium':'🔓 Liberar')+'</button><small role="status" class="muted">'+
  (!owner?'Vincule a um único médium com e-mail':allowed?'Liberação salva':row.orixaPointReleasedTo===undefined?'Acesso pelo vínculo':'Não liberado')+'</small></span>';
 }
 async function changeOrixaPointAccess(button){
@@ -579,8 +579,8 @@ async function changeOrixaPointAccess(button){
  if(!row)return;
  const owner=pointOwner(row,data['👥 Médiuns']||[]);
  if(!owner){status.textContent='Vincule o cadastro a um único médium com e-mail.';return;}
- const release=!(row.orixaPointReleasedTo===String(owner.id)||(tab==='🌿 Axés orixás'&&row.orixaPointReleasedTo===undefined));
- if(!confirm((release?'Liberar':'Retirar o acesso a')+' este '+(['🌿 Axés','🌿 Axés orixás'].includes(tab)?'axé':'ponto riscado')+' para '+owner.nome+'?'))return;
+ const release=!(row.orixaPointReleasedTo===String(owner.id)||(['🌿 Axés orixás','📅 Axés da semana'].includes(tab)&&row.orixaPointReleasedTo===undefined));
+ if(!confirm((release?'Liberar':'Retirar o acesso a')+' este '+(['🌿 Axés','🌿 Axés orixás','📅 Axés da semana'].includes(tab)?'axé':'ponto riscado')+' para '+owner.nome+'?'))return;
  pointAccessBusy=true;button.disabled=true;
  const updated={...row,orixaPointReleasedTo:release?String(owner.id):'',updatedAt:new Date().toISOString()};
  data[tab]=rows.map(r=>r===row?updated:r);
@@ -2363,7 +2363,7 @@ comunicados:shared('📢 Comunicados',['data','titulo','mensagem','anexos']),
 estudos:shared('🎓 Estudos',['tipo','titulo','link','anexos']),
 videoaulas:shared('🎥 Videoaulas',['titulo','link','descricao']),
 escalaMesaExu:arr('📋 Escala de axé para a mesa Exu').map(r=>pick(r,['anexos','data','medium','titulo','materiais','observacoes'])),
-axesSemana:arr('📅 Axés da semana').filter(own).map(r=>pick(r,['titulo','papelCor','bebida','materiais','comoPreparar'])),
+axesSemana:arr('📅 Axés da semana').filter(guardianVisible).map(r=>pick(r,['titulo','papelCor','bebida','materiais','comoPreparar'])),
 axes:arr('🌿 Axés').filter(guardianVisible).map(r=>pick(r,['semana','titulo','papelCor','bebida','flor','materiais','comoPreparar'])),
 axesOrixas:arr('🌿 Axés orixás').filter(guardianVisible).map(r=>pick(r,['semana','titulo','papelCor','bebida','flor','materiais','comoPreparar'])),
 aniversariantes:arr('🎂 Aniversariantes do Templo').map(r=>({nome:r.nome||'',diaMes:/^\d{4}-\d{2}-\d{2}$/.test(String(r.dataNascimento||''))?r.dataNascimento.slice(8,10)+'/'+r.dataNascimento.slice(5,7):''})),
