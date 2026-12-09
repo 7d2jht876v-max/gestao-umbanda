@@ -514,6 +514,7 @@ const configs={
 '🛡️ Defesa psíquica':[['titulo','Título'],['texto','Texto editável','textarea']],
 '✂️ Como cortar papel':[['titulo','Título'],['texto','Texto editável','textarea']],
 '📚 Biblioteca':[['titulo','Nome do livro']],
+'⚒️ Linhas de Trabalho Templo Xangô':[['titulo','Título'],['texto','Texto editável','textarea']],
 '📝 Trabalhos consulente':[['nome','Nome do consulente'],['telefone','Telefone do consulente','tel'],['tratamento','Qual tipo de tratamento'],['valorTrabalho','Valor do trabalho (R$)','number'],['semanas','Previsão do trabalho em semanas','number'],['inicio','Data de início dos trabalhos','date'],['previsaoEncerramento','Previsão de encerramento do trabalho','date'],['termino','Data do término do trabalho','date'],['anotacoes','Anotações','textarea']],
 '📅 Datas comemorativas':[['nome','Nome'],['data','Data','date']],
 '📷 Mural de eventos':[],
@@ -1342,7 +1343,7 @@ document.documentElement.classList.toggle('gestao-dashboard-home',home);
 const available=sections.filter(s=>s!==sections[0]&&s!=='🗓️ Mensalidades'&&s!=='🎥 Videoaulas'&&s!=='🕯️ Camarinhas'&&s!=='🤲 Doações');
 const groups=[
 ['Administração',/Médiuns|cadastro de médiuns|Financeiro|Inadimplências|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas|Mural de eventos/],
-['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|Cor das velas|Características dos Orixás|Estudos|história do atabaque|Como jogar cartas|Ambientes energéticos|Defesa psíquica|Biblioteca/],
+['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|Cor das velas|Características dos Orixás|Estudos|história do atabaque|Como jogar cartas|Ambientes energéticos|Defesa psíquica|Biblioteca|Linhas de Trabalho Templo Xangô/],
 ['Atividades espirituais',/Axés da semana|Palestras/],
 ['Guardiões',/^(?:🌿 Axés$|.*Escala de axé para a mesa Exu|.*Pontos riscados dos guardiões|.*Como cortar papel)$/],
 ['Camarinhas',/Camarinhas|camarinhas|Orixás Templo Xangô|Axés orixás|Pontos riscados orixás|Ervas dos Orixás|Chamada dos orixás|sítios vibratórios/],
@@ -1544,8 +1545,8 @@ $('history-add').onclick=()=>{if(canSwitch()){choose(null);title.focus();}};
 $('history-form').onsubmit=async e=>{e.preventDefault();if(busy)return;const texto=body.value,titulo=title.value.trim();if(!texto.trim()&&!draft.length){feedback.textContent='Digite a história antes de salvar.';return;}const old=entries(),id=selected||('historia-atabaque-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)));const row={...(old.find(x=>x.id===id)||{}),id,titulo,texto,anexos:[...draft],updatedAt:new Date().toISOString()};lock(true);data[tab]=old.some(x=>x.id===id)?old.map(x=>x.id===id?{...x,...row}:x):[...old,row];try{save();await verifySavedRow(tab,row);window.dispatchEvent(new Event('gestao-dados-salvos'));selected=id;title.value=titulo;list();feedback.textContent='Texto salvo neste aparelho. Confira a confirmação da nuvem.';}catch(err){data[tab]=old;feedback.textContent='Não foi possível salvar: '+err.message;}finally{lock(false);}};
 return;
 }
-if(["📝 Anexar texto","🌟 Orixás Templo Xangô","📁 Camarinhas 2027","🃏 Como jogar cartas – Búzios – Outros","✨ Ambientes energéticos","🛡️ Defesa psíquica","✂️ Como cortar papel","📚 Biblioteca"].includes(current)){
-const tab=current, privateStudy=['📝 Anexar texto','🌟 Orixás Templo Xangô','📁 Camarinhas 2027','📚 Biblioteca','🃏 Como jogar cartas – Búzios – Outros','✂️ Como cortar papel'].includes(tab), library=tab==='📚 Biblioteca';
+if(["📝 Anexar texto","🌟 Orixás Templo Xangô","📁 Camarinhas 2027","🃏 Como jogar cartas – Búzios – Outros","✨ Ambientes energéticos","🛡️ Defesa psíquica","✂️ Como cortar papel","📚 Biblioteca","⚒️ Linhas de Trabalho Templo Xangô"].includes(current)){
+const tab=current, privateStudy=['📝 Anexar texto','🌟 Orixás Templo Xangô','📁 Camarinhas 2027','📚 Biblioteca','🃏 Como jogar cartas – Búzios – Outros','✂️ Como cortar papel','⚒️ Linhas de Trabalho Templo Xangô'].includes(tab), library=tab==='📚 Biblioteca';
 const entries=()=>Array.isArray(data[tab])?data[tab]:[];
 let selected=null;
 $('view').innerHTML='<div class="card"><h2>'+esc(sectionLabel(tab))+'</h2><form id="history-form"><label for="history-title">Título</label><input id="history-title" type="text"><label for="history-text">Texto editável</label><textarea id="history-text" style="width:100%;min-height:55dvh;box-sizing:border-box;font-size:17px;line-height:1.6;padding:16px" placeholder="Digite o conteúdo..."></textarea><div class="actions" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:12px 0"><button style="width:100%;margin:0;white-space:normal" type="button" id="history-photo-btn">📷 + Anexar foto</button> <button style="width:100%;margin:0;white-space:normal" type="button" id="history-file-btn">📎 + Anexar arquivo</button><button style="width:100%;margin:0;white-space:normal" type="button" id="history-video-btn">🎬 + Anexar vídeo</button><input hidden type="file" id="history-video" accept="video/*" multiple style="display:none"><input hidden type="file" id="history-photo" accept="image/*" multiple style="display:none"><input hidden type="file" id="history-file" multiple style="display:none"></div><div id="history-attachments"></div><label for="herb-access">Liberar acesso por médium</label><select id="herb-access"><option value="admin">Somente administrador</option><option value="selected">Médiuns selecionados</option><option value="all">Todos os médiuns</option></select><div id="herb-members"></div><div class="actions" style="display:block;margin:12px 0"><button style="width:100%;margin:0;white-space:normal" type="submit">Salvar conteúdo</button></div><p id="history-feedback" role="status"></p></form><div class="actions"><button id="history-add" type="button">+ Adicionar conteúdo</button></div><h3>Conteúdos cadastrados</h3><div id="history-list"></div></div>';
@@ -2355,6 +2356,7 @@ estudoPrivado:arr('📝 Anexar texto').filter(r=>r.herbAccess==='selected'&&m.id
 orixasTemplo:arr('🌟 Orixás Templo Xangô').filter(r=>r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id))||r.herbAccess==='all').map(r=>pick(r,['titulo','texto','anexos'])),
 camarinhas2027:arr('📁 Camarinhas 2027').filter(r=>r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id))||r.herbAccess==='all').map(r=>pick(r,['titulo','texto','anexos'])),
 comoCortarPapel:arr('✂️ Como cortar papel').filter(r=>r.herbAccess==='all'||(r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id)))).map(r=>pick(r,['titulo','texto','anexos'])),
+linhasTrabalho:arr('⚒️ Linhas de Trabalho Templo Xangô').filter(r=>r.herbAccess==='all'||(r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id)))).map(r=>pick(r,['titulo','texto','anexos'])),
 defesaPsiquica:arr('🛡️ Defesa psíquica').filter(r=>r.herbAccess==='all'||(r.herbAccess==='selected'&&m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id)))).map(r=>pick(r,['titulo','texto','anexos'])),
 biblioteca:arr('📚 Biblioteca').filter(r=>r.libraryAccess!=='selected'||(m.id!=null&&Array.isArray(r.herbMembers)&&r.herbMembers.includes(String(m.id)))).map(r=>pick(r,['titulo','texto','anexos'])),
 comunicados:shared('📢 Comunicados',['data','titulo','mensagem','anexos']),
@@ -2613,7 +2615,7 @@ for(const row of records){const card=document.createElement('div');card.classNam
 
 function recordsPanel(key,title,cols){
 const target=panel(title),records=Array.isArray(d[key])?d[key]:[];
-const restricted=new Set(['camarinhasLiberadas','exerciciosCamarinhas','filosofia','elementosOrixas','chamadaOrixas','ervasOrixas','jogosOraculares','ambientesEnergeticos','estudoPrivado','orixasTemplo','camarinhas2027','defesaPsiquica','comoCortarPapel','pontosGuardioes','pontosOrixas','axes','axesOrixas','axesSemana']);
+const restricted=new Set(['camarinhasLiberadas','exerciciosCamarinhas','filosofia','elementosOrixas','chamadaOrixas','ervasOrixas','jogosOraculares','ambientesEnergeticos','estudoPrivado','orixasTemplo','camarinhas2027','defesaPsiquica','comoCortarPapel','linhasTrabalho','pontosGuardioes','pontosOrixas','axes','axesOrixas','axesSemana']);
 if(!records.length){const p=document.createElement('p');p.textContent=restricted.has(key)?'🔒 Nenhum conteúdo liberado para você no momento. A liberação é feita pelo administrador conforme seu nível de desenvolvimento.':'Nenhum conteúdo publicado no momento.';target.append(p);if(restricted.has(key))buttons[buttons.length-1].dataset.awaitingRelease='true';}
 for(const row of records){
 const card=document.createElement('div');card.className='portal-entry';
@@ -2749,6 +2751,7 @@ recordsPanel('camarinhas2027','📁 Camarinhas 2027',[['titulo','Título'],['tex
 recordsPanel('comoCortarPapel','✂️ Como cortar papel',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 recordsPanel('defesaPsiquica','🛡️ Defesa psíquica',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 recordsPanel('biblioteca','📚 Biblioteca',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
+recordsPanel('linhasTrabalho','⚒️ Linhas de Trabalho Templo Xangô',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 if(d.ocultarPontosOrixas!==true)recordsPanel('pontosOrixas','🌿 Pontos riscados dos meus orixás',[['orixa','Orixá'],['imagem','Ponto riscado','image'],['significado','Significado do ponto']]);
 const muralPanel=panel('📷 Mural de eventos');
 const muralButton=buttons[buttons.length-1],showMuralPanel=muralButton.onclick;
@@ -2813,7 +2816,7 @@ const frame=document.createElement('iframe');frame.title='Baralho Cigano e Búzi
 const categoryDefs=[
 ['👤','Meu perfil',/meu cadastro/i],
 ['📆','Agenda e sessões',/tarefas|sessões|agenda diária/i],
-['📚','Estudos e biblioteca',/estudo|videoaulas|biblioteca|ética|história|perguntas|umbanda|atabaque|filosofia|características|velas|cartas|ambientes|defesa|baralho/i],
+['📚','Estudos e biblioteca',/estudo|videoaulas|biblioteca|ética|história|perguntas|umbanda|atabaque|filosofia|características|velas|cartas|ambientes|defesa|baralho|linhas de trabalho/i],
 ['🕯️','Camarinhas e orixás',/camarinhas|orixás templo|elementos|chamada dos orixás|ervas dos orixás|pontos riscados dos meus orixás|^(?:🌿 Axés orixás|📅 Axés templo)$/iu],
 ['🌿','Axés e guardiões',/axés|escala de axé|guardiões|como cortar papel/i],
 ['📢','Comunicados',/notificações|comunicados|aniversariantes|datas comemorativas/i],
