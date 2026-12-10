@@ -3291,7 +3291,7 @@ async function synchronizeDevices(push=false,manual=false){
  const bounded=(operation,label,ms=150000)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>{controller.abort();reject(Error(label+' demorou demais. Confira a internet e tente novamente.'));},ms);Promise.resolve(operation).then(value=>{clearTimeout(timer);resolve(value);},error=>{clearTimeout(timer);reject(error);});});
  if(push)msg('Preparando sincronização…');
  try{
-  if(push&&window.GESTAO_UNSAVED_FORM){await document.getElementById('entry')?.saveBeforeSync?.();if(window.GESTAO_UNSAVED_FORM)throw Error('Preencha os campos obrigatórios e salve o cadastro antes de sincronizar.');}
+  if(push&&window.GESTAO_UNSAVED_FORM){if(manual){await document.getElementById('entry')?.saveBeforeSync?.();}if(window.GESTAO_UNSAVED_FORM){msg('Rascunho aberto preservado. Salve o cadastro para continuar a sincronização, sem sair da conta.');return;}}
   if(push&&window.GESTAO_RADIO_DIRTY){document.querySelector('[data-rf-save]')?.click();if(window.GESTAO_RADIO_DIRTY)throw Error('Confira e salve a ficha de Radiestesia antes de sincronizar.');}
   const {data:session,error:sessionError}=await bounded(client.auth.getSession(),'A validação da conta');const user=session?.session?.user;
   if(sessionError&&!/refresh_token_not_found|invalid refresh token|session_not_found|auth session missing/i.test((sessionError.code||'')+' '+(sessionError.message||'')))throw sessionError;
@@ -3452,6 +3452,7 @@ window.addEventListener('gestao-dados-salvos',()=>{
  clearTimeout(autoSyncTimer);
  autoSyncTimer=setTimeout(()=>{
   if(document.hidden||window.GESTAO_UNSAVED_FORM||deviceSyncBusy||mediumPublishBusy)return;
+  safeSyncRemoveItem(localKey+'-sync-retry-after');
   void synchronizeDevices(true);
  },500);
 });
@@ -3465,7 +3466,7 @@ function scheduleAutoSave(event){
  form.dataset.autosave='true';form.requestSubmit();
  },1500);
 }
-window.addEventListener('online',resumeDeviceSync);
+window.addEventListener('online',()=>{safeSyncRemoveItem(localKey+'-sync-retry-after');resumeDeviceSync();});
 
 async function recoverFoundData(){
  if(role!=='admin')return;
