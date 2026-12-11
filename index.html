@@ -2033,6 +2033,51 @@ function compactStudies(){
  const add=document.createElement('button');add.type='button';add.textContent='+ Adicionar conteúdo';add.style.marginBottom='12px';formCard.hidden=!window.GESTAO_UNSAVED_FORM&&!form.dataset.editId;
  add.onclick=()=>{formCard.hidden=!formCard.hidden;if(!formCard.hidden){formCard.scrollIntoView({block:'start'});$('f_titulo').focus();}};
  const heading=card.querySelector('h2');heading.textContent='Conteúdos cadastrados';heading.before(add);
+ const bulk=document.createElement('div');bulk.style.cssText='display:grid;gap:8px;margin:12px 0';
+ const batchButton=document.createElement('button');batchButton.type='button';batchButton.textContent='📎 Importar vídeos em lote';batchButton.style.cssText='width:100%;background:#70452d;color:#ffdb45';
+ const picker=document.createElement('input');picker.type='file';picker.multiple=true;picker.accept='video/*,.mov,.mp4,.m4v,.webm,.ogv';picker.hidden=true;
+ const hint=document.createElement('small');hint.textContent='Escolha vários vídeos em Arquivos ou Google Drive, se disponível. Cada vídeo vira uma aula. Mantenha o app aberto e use Wi-Fi.';
+ const progress=document.createElement('progress');progress.hidden=true;progress.style.width='100%';
+ const status=document.createElement('p');status.setAttribute('role','status');status.style.whiteSpace='pre-wrap';
+ const stop=document.createElement('button');stop.type='button';stop.textContent='Parar após o vídeo atual';stop.hidden=true;let stopping=false;
+ bulk.append(batchButton,picker,hint,progress,status,stop);heading.before(bulk);
+ if(window.gestaoStudyImportReport){status.textContent=window.gestaoStudyImportReport;}
+ const blocked=()=>pointAccessBusy||debtAttachmentReading||window.GESTAO_UNSAVED_FORM||document.documentElement.hasAttribute('data-gestao-read-only')||$('save-entry')?.dataset.saving==='true';
+ batchButton.onclick=()=>{if(blocked()){status.textContent='Salve as alterações em andamento antes de importar.';return;}picker.click();};
+ stop.onclick=()=>{stopping=true;stop.disabled=true;};
+ picker.onchange=async()=>{
+ const files=[...picker.files];picker.value='';if(!files.length)return;if(blocked())return;
+ if(typeof window.GESTAO_STORAGE_UPLOAD!=='function'){status.textContent='Conecte-se como administrador para importar.';return;}
+ const section='🎓 Estudos';let saved=0,duplicates=0,processed=0;const failures=[];stopping=false;stop.disabled=false;
+ pointAccessBusy=true;debtAttachmentReading=true;batchButton.disabled=true;add.disabled=true;stop.hidden=false;progress.hidden=false;progress.max=files.length;progress.value=0;
+ try{
+ for(const file of files){
+ if(stopping||!bulk.isConnected||current!==section)break;
+ status.textContent='Importando '+(processed+1)+' de '+files.length+': '+file.name;
+ try{
+ if(!file.type.startsWith('video/')&&!/\.(mov|mp4|m4v|webm|ogv)$/i.test(file.name))throw Error('Arquivo não é vídeo.');
+ if(file.size>500*1024*1024)throw Error('Limite de 500 MB por arquivo.');
+ const url=await window.GESTAO_STORAGE_UPLOAD(file);
+ if(!bulk.isConnected||current!==section)throw Error('Tela alterada; selecione novamente para concluir o cadastro.');
+ const old=data[section]||[];
+ const title=file.name.replace(/\.[^.]+$/,'').trim()||file.name;
+ if(old.some(r=>String(r.titulo||'').trim().toLowerCase()===title.toLowerCase()&&Array.isArray(r.anexos)&&r.anexos.some(a=>a.url===url))){duplicates++;continue;}
+ const row={id:crypto.randomUUID(),tipo:'Videoaula',titulo:title,link:'',anexos:[{nome:file.name,tamanho:file.size,url}],herbAccess:'admin',herbMembers:[],updatedAt:new Date().toISOString()};
+ data[section]=[...old,row];
+ try{save();await verifySavedRow(section,row);}catch(e){data[section]=old;try{save();await window.GESTAO_STORAGE_FLUSH();}catch{}throw e;}
+ saved++;
+ }catch(e){failures.push(file.name+': '+(e.message||'Falha no envio'));}
+ finally{processed++;progress.value=processed;}
+ }
+ }finally{
+ pointAccessBusy=false;debtAttachmentReading=false;batchButton.disabled=false;add.disabled=false;stop.hidden=true;
+ window.gestaoStudyImportReport=saved+' aula(s) cadastrada(s), '+duplicates+' repetida(s), '+failures.length+' falha(s), '+(files.length-processed)+' não processada(s). Confira a confirmação da nuvem no Acesso seguro.'+(failures.length?'\n'+failures.join('\n'):'');
+ status.textContent=window.gestaoStudyImportReport;
+ if(current===section&&bulk.isConnected){skipDraftCapture=true;render();}
+ window.dispatchEvent(new Event('gestao-dados-salvos'));
+ }
+ };
+
  const oldSearch=card.querySelector('.lesson-search');if(oldSearch)oldSearch.remove();
  const search=document.createElement('input');search.type='search';search.placeholder='Pesquisar conteúdo...';search.setAttribute('aria-label','Pesquisar conteúdo');heading.after(search);
  const list=document.createElement('div');list.style.marginTop='12px';card.append(list);
