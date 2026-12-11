@@ -3080,7 +3080,7 @@ const match=x=>String(x||'').trim().toLocaleLowerCase('pt-BR')===name;
 return {email:m.email.trim().toLowerCase(),dados:{
 medium:m,
 tarefas:arr('🧹 Tarefas').filter(t=>match(t.medium)),
-sessoes:arr('📅 Sessões').filter(s=>s.responsavel==='Todos os médiuns'||match(s.responsavel)||(Array.isArray(s.presencas)&&s.presencas.some(p=>match(p.nome)))).map(s=>({...s,presencas:Array.isArray(s.presencas)?s.presencas.filter(p=>match(p.nome)):[]})),
+sessoes:arr('📅 Sessões').filter(s=>String(s.data||'').trim()&&String(s.tipo||'').trim()).map(s=>({id:s.id,data:s.data,tipo:s.tipo,hora:s.hora,observacoes:s.observacoes,presencas:Array.isArray(s.presencas)?s.presencas.filter(p=>match(p.nome)):[]})),
 mensalidades:window.GESTAO_MONTHLY_ROWS(arr('🗓️ Mensalidades').filter(t=>match(t.medium))),
 financeiro:arr('💰 Financeiro').filter(t=>match(t.medium)),
 ...mediumPortalExtras(source,m)
