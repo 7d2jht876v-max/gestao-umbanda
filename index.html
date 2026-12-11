@@ -2664,18 +2664,6 @@ const financeRowsFrom=source=>Array.isArray(source.resumoFinanceiro)?source.resu
  ...(Array.isArray(source.mensalidades)?source.mensalidades:[]).map(row=>({...row,tipo:'Mensalidade',pagamento:row.status==='Pago'?'Sim':row.status==='Pendente'?'Não':''}))
 ];
 let financeRows=financeRowsFrom(d);
-function ancestralFinanceStatus(){
- const year=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric'}).format(new Date());
- const period=row=>String(row.mes||row.data||'').slice(0,7);
- const entries=financeRows.filter(row=>row.tipo==='Ancestrais'&&period(row).startsWith(year+'-'));
- if(!entries.length)return 'Não informado';
- const latest=entries.map(period).sort().at(-1);
- const states=entries.filter(row=>period(row)===latest).map(row=>String(row.pagamento||row.status||'').trim().toLocaleLowerCase('pt-BR'));
- if(states.some(s=>['não','nao','pendente'].includes(s)))return 'Não';
- if(states.every(s=>['sim','pago','paga'].includes(s)))return 'Sim';
- return 'Não informado';
-}
-function refreshAncestralStatus(){const g=holder.querySelector('[data-ancestral-finance-status]');if(g){g.replaceChildren();addLine(g,'Situação',ancestralFinanceStatus());}}
 let ownCamarinhas=Array.isArray(d.camarinhasResumo)?d.camarinhasResumo:[];
 let financeVersion=rows?.[0]?.atualizado_em||'';
 let financeRefreshing=false,financeLastCheck=0;
@@ -2775,7 +2763,7 @@ async function refreshMemberFinance(force=false){
    const rowsChanged=JSON.stringify(latestRows)!==JSON.stringify(financeRows);
    const camarinhaChanged=JSON.stringify(latestCamarinhas)!==JSON.stringify(ownCamarinhas);
    financeVersion=freshVersion;
-   financeRows=latestRows;ownCamarinhas=latestCamarinhas;refreshAncestralStatus();
+   financeRows=latestRows;ownCamarinhas=latestCamarinhas;
    if(camarinhaChanged)drawCamarinhaDetail();
    if(rowsChanged)updateFinanceYears();
    if(rowsChanged||camarinhaChanged)drawMyFinanceSummary();
@@ -2805,7 +2793,7 @@ for(const [k,label] of fields.filter(([k])=>['valorMensalidade','situacaoMensali
 if(personalFinance.childElementCount)summary.append(personalFinance);
 for(const [title,keys,collapse] of groups){
 const group=document.createElement(collapse?'details':'div');group.className='mp-group';const heading=document.createElement(collapse?'summary':'h4');heading.textContent=title;group.append(heading);
-const grid=document.createElement('div');grid.className='mp-grid';for(const k of keys){const f=fields.find(x=>x[0]===k);if(f&&med[k])addLine(grid,f[1],med[k]);}if(!grid.childElementCount){const p=document.createElement('p');p.textContent='Nenhuma informação cadastrada.';grid.append(p);}group.append(grid);if(title==='🏅 Minha evolução espiritual'){const statusPair=document.createElement('div');statusPair.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px';for(const [key,title] of [['segurancaAno','🛡️ Segurança do ano'],['sessaoAncestrais','🕯️ Ancestrais']]){const card=document.createElement('div');card.className='mp-group';card.style.cssText='min-width:0;margin:0;overflow-wrap:anywhere';const h=document.createElement('h4');h.textContent=title;card.append(h);const g=document.createElement('div');g.className='mp-grid';g.style.gridTemplateColumns='minmax(0,1fr)';if(key==='sessaoAncestrais'){g.dataset.ancestralFinanceStatus='';addLine(g,'Situação',ancestralFinanceStatus());const note=document.createElement('small');note.textContent='Financeiro · último lançamento do ano atual';card.append(note);}else{addLine(g,'Situação',med[key]===undefined||med[key]===null||med[key]===''?'Não informado':med[key]);}card.append(g);statusPair.append(card);}group.append(statusPair);}profile.append(group);
+const grid=document.createElement('div');grid.className='mp-grid';for(const k of keys){const f=fields.find(x=>x[0]===k);if(f&&med[k])addLine(grid,f[1],med[k]);}if(!grid.childElementCount){const p=document.createElement('p');p.textContent='Nenhuma informação cadastrada.';grid.append(p);}group.append(grid);if(title==='🏅 Minha evolução espiritual'){const statusPair=document.createElement('div');statusPair.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px';for(const [key,title] of [['segurancaAno','🛡️ Segurança do ano'],['sessaoAncestrais','🕯️ Ancestrais']]){const card=document.createElement('div');card.className='mp-group';card.style.cssText='min-width:0;margin:0;overflow-wrap:anywhere';const h=document.createElement('h4');h.textContent=title;card.append(h);const g=document.createElement('div');g.className='mp-grid';g.style.gridTemplateColumns='minmax(0,1fr)';addLine(g,'Situação',med[key]===undefined||med[key]===null||med[key]===''?'Não informado':med[key]);card.append(g);statusPair.append(card);}group.append(statusPair);}profile.append(group);
 }
 for(const [key,title,cols] of [['tarefas','🧹 Minhas tarefas',[['data','Data'],['tarefa','Atividade'],['status','Situação']]],['sessoes','📅 Minhas sessões',[['data','Data'],['tipo','Sessão'],['hora','Horário'],['observacoes','Observações']]],['mensalidades','🗓️ Minhas mensalidades',[['mes','Mês'],['valor','Valor'],['status','Situação']]]]){
 const target=panel(title),records=Array.isArray(d[key])?d[key]:[];
