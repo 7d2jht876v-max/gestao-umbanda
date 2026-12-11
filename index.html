@@ -105,8 +105,8 @@ td::before,.muted,.item small,.dash-tile small,.orixa-hint,footer{color:#7b6351}
 
 /* Totais do resumo financeiro do médium */
 .portal-medium .my-finance-totals>p{padding:14px 16px!important;border-radius:10px;margin:10px 0!important;font-weight:700;border:1px solid transparent}
-.portal-medium .my-finance-totals>p:nth-child(1),.portal-medium .my-finance-totals>p:nth-child(4){background:#187344!important;color:#fff!important}
-.portal-medium .my-finance-totals>p:nth-child(2){background:#bd2632!important;color:#fff!important}
+.portal-medium .my-finance-totals>p:nth-child(1),.portal-medium .my-finance-totals>p:nth-child(4){background:#bd2632!important;color:#fff!important}
+.portal-medium .my-finance-totals>p:nth-child(2){background:#ffdf45!important;color:#3b2915!important}
 .portal-medium .my-finance-totals>p:nth-child(3){background:#fff!important;color:#000!important;border-color:#bbc9c4}
 .portal-medium .my-finance-totals>p strong,.portal-medium .my-finance-totals>p span{color:inherit!important;-webkit-text-fill-color:currentColor!important}
 
@@ -2533,7 +2533,7 @@ return text.replace(/^(\d{4})-(\d{2})-(\d{2})(?=$|T|\s)/,(_,year,month,day)=>day
 function addLine(parent,label,value){
 const p=document.createElement('p'),b=document.createElement('strong'),display=document.createElement('span');
 b.textContent=label+': ';display.textContent=portalDisplayValue(value)||'—';
-if(parent.classList.contains('medium-finance-item')){const status={'Pago':'paid','Pendente':'pending','A vencer / sem confirmação':'upcoming'}[label];if(status)p.classList.add('medium-finance-'+status);}
+if(parent.classList.contains('medium-finance-item')){const status={'Pago':'paid','Pendente':'pending','Falta para quitar':'pending','A vencer / sem confirmação':'upcoming'}[label];if(status)p.classList.add('medium-finance-'+status);}
 
 const answer=safeText(value).trim().toLocaleLowerCase('pt-BR');
 if(answer==='sim'||answer==='não'||answer==='nao'){
