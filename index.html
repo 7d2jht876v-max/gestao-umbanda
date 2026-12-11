@@ -2353,7 +2353,7 @@ let activeAdminId=null;
 let recovering=false;
 let recoveryReady=false;
 client.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){recovering=true;recoveryReady=true;setTimeout(showRecoveryForm,0)}});
-function msg(s){status.textContent=s;const bottomStatus=document.getElementById('cloud-admin-bottom-status');if(bottomStatus)bottomStatus.textContent=s}
+function msg(s){status.textContent=s;const bottomStatus=document.getElementById('cloud-admin-bottom-status');if(bottomStatus){bottomStatus.textContent=s;bottomStatus.style.color=s.startsWith('✓ Médiuns atualizados')?'#237a35':'';}}
 function errorText(e){return e?.message||'Erro desconhecido'}
 function showRecoveryForm(){
 recovering=true;
@@ -2549,10 +2549,14 @@ pontosOrixas:visibleOrixaPoints.map(r=>pick(r,['orixa','imagem','significado']))
 }
 
 let refreshVisibleMediumFinance=null;
+let refreshMediumPublication=null;
+setInterval(()=>{if(!document.hidden)void refreshMediumPublication?.();},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshMediumPublication?.();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisibleMediumFinance?.();});
 window.addEventListener('pageshow',event=>{if(event.persisted)refreshVisibleMediumFinance?.();});
 
 async function showMediumPortal(){
+refreshMediumPublication=null;
 refreshVisibleMediumFinance=null;
 setAccess(false);
 controls.replaceChildren();
@@ -3020,15 +3024,35 @@ for(const entry of [...entries,extra]){if(!entry.items.length)continue;const til
 const monthly=financeItems.find(b=>b!==buttons[sections.indexOf(summary)]);
 if(monthly){const shortcut=document.createElement('button');shortcut.type='button';shortcut.textContent='Ver minhas mensalidades';shortcut.onclick=()=>monthly.click();summary.append(shortcut);}
 showHome();
+let checkingPublication=false;
+refreshMediumPublication=async()=>{
+ if(checkingPublication||!holder.isConnected||role==='admin'||home.hidden)return;
+ checkingPublication=true;
+ try{const {data,error}=await client.from('portal_mediuns').select('atualizado_em').eq('email',user.email.toLowerCase()).maybeSingle();if(!error&&holder.isConnected&&!home.hidden&&(data?.atualizado_em||'')!==(rows?.[0]?.atualizado_em||''))await showMediumPortal();}catch{}finally{checkingPublication=false;}
+};
 msg('Conectado: '+user.email+' • Acesso individual para consulta dos seus dados.');
 }catch(error){if(holder.isConnected)fail('Não foi possível atualizar seus dados: '+errorText(error));}
 }
 let mediumPublishBusy=false;
-async function publishMediumData(){
+let mediumAutoRetryAt=0;
+const mediumPublishedVersionKey=()=>localKey+'-medium-published-version-'+activeAdminId;
+async function resumeMediumPublication(){
+ if(role!=='admin'||desktopAdmin||!activeAdminId||document.hidden||deviceSyncBusy||mediumPublishBusy||pointAccessBusy||window.GESTAO_UNSAVED_FORM||localStorage.getItem(localKey+'-auto-sync-pending')||Date.now()<mediumAutoRetryAt)return;
+ const version=localStorage.getItem(localKey+'-device-sync-base-'+activeAdminId+'-remote-version');
+ if(version&&localStorage.getItem(mediumPublishedVersionKey())!==version)await publishMediumData(true);
+}
+async function publishMediumData(automatic=false){
+ automatic=automatic===true;
  if(desktopAdmin)return;
 // Publicação manual permitida ao administrador autenticado, inclusive no GitHub Pages.
 if(role!=='admin'||mediumPublishBusy||deviceSyncBusy||pointAccessBusy)return;
-let source;try{source=JSON.parse(localStorage.getItem(localKey)||'{}')}catch{msg('Não foi possível ler os cadastros locais.');return}
+if(localStorage.getItem(localKey+'-auto-sync-pending')||window.GESTAO_UNSAVED_FORM){if(!automatic){msg('Aguardando gravação na nuvem antes de publicar aos médiuns.');void synchronizeDevices(true,true);}return;}
+const publishingAdmin=activeAdminId;
+const baseKey=localKey+'-device-sync-base-'+publishingAdmin;
+const version=localStorage.getItem(baseKey+'-remote-version');
+let source;try{source=JSON.parse(localStorage.getItem(baseKey)||'{}')}catch{msg('Não foi possível ler os cadastros confirmados.');return}
+if(!version||!publishingAdmin){msg('Sincronize os cadastros antes de publicar.');return;}
+mediumAutoRetryAt=Date.now()+300000;
 const meds=source['👥 Médiuns']||[];
 const prepared=meds.filter(m=>String(m.email||'').trim());
 if(!prepared.length){msg('Informe o e-mail de acesso no cadastro de cada médium e salve antes de publicar.');return}
@@ -3038,7 +3062,7 @@ const duplicateNames=[...new Set(prepared.filter(m=>names.filter(n=>n===String(m
 if(duplicateNames.length){msg('Revise somente a aba Médiuns: há mais de um cadastro para '+duplicateNames.join(', ')+'. Diferencie os nomes dos cadastros para publicar os dados à pessoa correta. Mantenha todos os axés: repetir o nome do médium em vários axés é permitido.');return}
 const emails=prepared.map(m=>m.email.trim().toLowerCase());
 if(new Set(emails).size!==emails.length){msg('Há e-mails repetidos entre os médiuns. Corrija antes de publicar.');return}
-if(!confirm('Publicar somente os dados individuais de '+prepared.length+' médium(ns) com e-mail preenchido? Revise os e-mails antes de confirmar.'))return;
+if(!automatic&&!confirm('Publicar somente os dados individuais de '+prepared.length+' médium(ns) com e-mail preenchido? Revise os e-mails antes de confirmar.'))return;
 const arr=k=>Array.isArray(source[k])?source[k]:[];
 const items=prepared.map(m=>{
 const name=String(m.nome||'').trim().toLocaleLowerCase('pt-BR');
@@ -3078,6 +3102,7 @@ async function retryPublication(operation){
  }
 }
 for(const item of items){
+ if(role!=='admin'||activeAdminId!==publishingAdmin||localStorage.getItem(localKey+'-auto-sync-pending'))throw Error('Uma nova alteração aguarda gravação; a publicação será retomada.');
  msg('Conferindo dados individuais: '+(completed+unchanged+1)+' de '+items.length+'…');
  const {data:published}=await retryPublication(signal=>client.from('portal_mediuns').select('dados').eq('email',item.email).abortSignal(signal).maybeSingle());
  if(published&&syncCanonical(published.dados)===syncCanonical(item.dados)){unchanged++;continue;}
@@ -3086,7 +3111,9 @@ for(const item of items){
  completed++;
 }
 const axeCount=items.reduce((sum,item)=>sum+(item.dados.axes||[]).length+(item.dados.axesSemana||[]).length+(item.dados.axesOrixas||[]).length,0);
-msg('Cadastros individuais publicados: '+completed+' médium(ns) atualizado(s); '+unchanged+' sem alterações, com '+axeCount+' axé(s). Todos os axés de cada médium foram mantidos, inclusive com nomes repetidos. Cada médium deve entrar com o e-mail do cadastro.');
+localStorage.setItem(mediumPublishedVersionKey(),version);
+mediumAutoRetryAt=0;
+msg('✓ Médiuns atualizados com sucesso. Cadastros individuais publicados: '+completed+' médium(ns) atualizado(s); '+unchanged+' sem alterações, com '+axeCount+' axé(s). Todos os axés de cada médium foram mantidos, inclusive com nomes repetidos. Cada médium deve entrar com o e-mail do cadastro.');
 }catch(error){
 msg('Publicação interrompida após '+completed+' de '+items.length+' médium(ns): '+errorText(error)+'. Toque em Publicar dados individuais dos médiuns para tentar novamente. Os envios concluídos foram preservados.');
 }finally{
@@ -3217,7 +3244,7 @@ document.getElementById('cloud-admin-bottom')?.remove();
 controls.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="medium-publish">Publicar dados individuais dos médiuns</button><button id="medium-provision">Cadastrar acessos com senha padrão</button><button id="cloud-device-sync">☁️ Sincronizar com a nuvem</button><button id="cloud-out" style="background:#666">Sair</button></div>';
 root.querySelector('#cloud-out').onclick=logout;
 root.querySelector('#cloud-device-sync').onclick=()=>void synchronizeDevices(true,true);
-document.getElementById('medium-publish').onclick=publishMediumData;
+document.getElementById('medium-publish').onclick=()=>void publishMediumData(false);
 // Controles de publicação permanecem disponíveis ao administrador autenticado.
 if(localNotebookSync&&new URLSearchParams(location.search).get('publicar')==='1'){
  const publishButton=document.getElementById('medium-publish');
@@ -3519,7 +3546,7 @@ async function synchronizeDevices(push=false,manual=false){
  localStorage.setItem(localKey+'-sync-retry-after',String(Date.now()+(error.code==='40001'?5000:300000)));
  if(push||manual)msg('Sincronização pendente: '+errorText(error)+'. Dados e partes enviadas preservados. Nova tentativa automática em 5 minutos; o botão Sincronizar permite tentar antes.');
 }
- finally{deviceSyncBusy=false;if(button)button.disabled=false;}
+ finally{deviceSyncBusy=false;if(button)button.disabled=false;void resumeMediumPublication();}
 }
 // Evita sincronizações repetidas que bloqueiam a interface no iPhone.
 // A sincronização manual permanece disponível; alterações pendentes não são descartadas.
@@ -3540,6 +3567,8 @@ function resumeDeviceSync(){
  void synchronizeDevices(true);
 }
 setInterval(resumeDeviceSync,60000);
+setInterval(()=>void resumeMediumPublication(),30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void resumeMediumPublication();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeDeviceSync();});
 window.addEventListener('gestao-dados-salvos',()=>{
  if(desktopAdmin)return;
