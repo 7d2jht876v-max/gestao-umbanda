@@ -3072,24 +3072,31 @@ msg('Conectado: '+user.email+' • Acesso individual para consulta dos seus dado
 }catch(error){if(holder.isConnected)fail('Não foi possível atualizar seus dados: '+errorText(error));}
 }
 let mediumPublishBusy=false;
+let mediumManualRequested=false;
 let mediumAutoRetryAt=0;
 const mediumPublishedVersionKey=()=>localKey+'-medium-published-version-'+activeAdminId;
 async function resumeMediumPublication(){
  if(role!=='admin'||desktopAdmin||!activeAdminId||document.hidden||deviceSyncBusy||mediumPublishBusy||pointAccessBusy||window.GESTAO_UNSAVED_FORM||localStorage.getItem(localKey+'-auto-sync-pending')||Date.now()<mediumAutoRetryAt)return;
  const version=localStorage.getItem(localKey+'-device-sync-base-'+activeAdminId+'-remote-version');
- if(version&&localStorage.getItem(mediumPublishedVersionKey())!==version)await publishMediumData(true);
+ if(mediumManualRequested){mediumManualRequested=false;await publishMediumData(false);return;}if(version&&localStorage.getItem(mediumPublishedVersionKey())!==version)await publishMediumData(true);
 }
 async function publishMediumData(automatic=false){
  automatic=automatic===true;
  if(desktopAdmin)return;
 // Publicação manual permitida ao administrador autenticado, inclusive no GitHub Pages.
-if(role!=='admin'||mediumPublishBusy||deviceSyncBusy||pointAccessBusy)return;
-if(localStorage.getItem(localKey+'-auto-sync-pending')||window.GESTAO_UNSAVED_FORM){if(!automatic){msg('Aguardando gravação na nuvem antes de publicar aos médiuns.');void synchronizeDevices(true,true);}return;}
+if(role!=='admin')return;
+if(mediumPublishBusy){if(!automatic)msg('Publicação dos médiuns já em andamento.');return;}
+if(!automatic){
+ mediumAutoRetryAt=0;
+ if(deviceSyncBusy||pointAccessBusy){mediumManualRequested=true;msg('Publicação solicitada. Aguardando finalizar a gravação atual.');return;}
+ if(localStorage.getItem(localKey+'-auto-sync-pending')||window.GESTAO_UNSAVED_FORM){mediumManualRequested=true;msg('Sincronizando antes de publicar aos médiuns…');await synchronizeDevices(true,true);if(window.GESTAO_UNSAVED_FORM||localStorage.getItem(localKey+'-auto-sync-pending')){mediumManualRequested=false;msg('Salve o cadastro aberto ou confira a sincronização pendente e toque em Publicar novamente.');}return;}
+}
+if(deviceSyncBusy||pointAccessBusy||localStorage.getItem(localKey+'-auto-sync-pending')||window.GESTAO_UNSAVED_FORM)return;
 const publishingAdmin=activeAdminId;
 const baseKey=localKey+'-device-sync-base-'+publishingAdmin;
 const version=localStorage.getItem(baseKey+'-remote-version');
 let source;try{source=JSON.parse(localStorage.getItem(baseKey)||'{}')}catch{msg('Não foi possível ler os cadastros confirmados.');return}
-if(!version||!publishingAdmin){msg('Sincronize os cadastros antes de publicar.');return;}
+if(!version||!publishingAdmin){msg('Sincronize os cadastros antes de publicar.');if(!automatic&&publishingAdmin){await synchronizeDevices(false,true);const confirmed=localStorage.getItem(baseKey+'-remote-version');if(confirmed&&!mediumPublishBusy)await publishMediumData(false);}return;}
 mediumAutoRetryAt=Date.now()+300000;
 const meds=source['👥 Médiuns']||[];
 const prepared=meds.filter(m=>String(m.email||'').trim());
