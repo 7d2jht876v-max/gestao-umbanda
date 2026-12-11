@@ -1745,6 +1745,34 @@ $('save-entry').textContent='Salvar sessão';
 const picker=document.createElement('div');picker.style.gridColumn='1 / -1';
 picker.innerHTML='<label for="session-record-select">Selecionar sessão salva</label><select id="session-record-select"><option value="">Nova sessão</option>'+(data[current]||[]).map(row=>'<option value="'+esc(row.id)+'">'+esc([formatDateBR(row.data),row.tipo,row.hora].filter(Boolean).join(' • ')||'Sessão sem data')+'</option>').join('')+'</select>';
 $('entry').prepend(picker);
+const sessionForm=$('entry'),sessionCard=sessionForm.closest('.card');
+const listCard=document.createElement('div');listCard.className='card';
+listCard.innerHTML='<button type="button" id="session-add" style="width:100%;margin-bottom:14px">+ Nova sessão</button><h2>Sessões cadastradas</h2><input id="session-search" type="search" placeholder="Pesquisar sessão..." aria-label="Pesquisar sessão"><div id="session-list" style="margin-top:12px"></div>';
+sessionCard.before(listCard);sessionCard.hidden=true;
+const closeSession=document.createElement('button');closeSession.type='button';closeSession.textContent='⌃ Recolher formulário';closeSession.style.cssText='width:100%;margin:8px 0';sessionForm.prepend(closeSession);closeSession.onclick=()=>{sessionCard.hidden=true;};
+$('session-add').onclick=()=>{if($('session-record-select').value){$('session-record-select').value='';$('session-record-select').onchange();const next=$('session-add');if(next)next.click();return;}sessionCard.hidden=false;sessionCard.scrollIntoView({block:'start'});};
+const sessionMembers=(data['👥 Médiuns']||[]).filter(m=>m.id!=null);
+function drawSessionList(){
+ const host=$('session-list');host.replaceChildren();const query=$('session-search').value.toLocaleLowerCase('pt-BR').trim();
+ for(const row of (data['📅 Sessões']||[]).filter(s=>s.data&&s.tipo).slice().sort((a,b)=>String(b.data).localeCompare(String(a.data)))){
+ const title=[formatDateBR(row.data),row.tipo,row.hora].filter(Boolean).join(' • ');if(!title.toLocaleLowerCase('pt-BR').includes(query))continue;
+ const wrap=document.createElement('div');wrap.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:10px 0;align-items:start';
+ const open=document.createElement('button');open.type='button';open.textContent=title;open.style.cssText='margin:0;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere';open.onclick=()=>{sessionCard.hidden=false;$('session-record-select').value=String(row.id);$('session-record-select').onchange();sessionCard.scrollIntoView({block:'start'});};
+ const release=document.createElement('button');release.type='button';release.style.cssText='margin:0;white-space:normal';
+ const permitted=()=>row.sessionAccess==='selected'?sessionMembers.filter(m=>(row.sessionMembers||[]).map(String).includes(String(m.id))):sessionMembers;
+ release.textContent='👥 Liberar ('+permitted().length+')';
+ const box=document.createElement('div');box.hidden=true;box.style.cssText='grid-column:1/-1;padding:12px;border:1px solid #bca58f;border-radius:10px';
+ release.onclick=()=>{box.hidden=!box.hidden;};const checks=[];
+ const all=document.createElement('button');all.type='button';all.textContent='Selecionar todos';all.onclick=()=>checks.forEach(cb=>cb.checked=true);box.append(all);
+ const none=document.createElement('button');none.type='button';none.textContent='Desmarcar todos';none.onclick=()=>checks.forEach(cb=>cb.checked=false);box.append(none);
+ for(const m of sessionMembers){const label=document.createElement('label');label.style.cssText='display:flex;gap:10px;align-items:center;padding:8px 0';const cb=document.createElement('input');cb.type='checkbox';cb.value=String(m.id);cb.checked=permitted().some(a=>String(a.id)===cb.value);cb.style.cssText='width:22px;height:22px;flex:none';checks.push(cb);label.append(cb,document.createTextNode(m.nome||'Médium'));box.append(label);}
+ const apply=document.createElement('button');apply.type='button';apply.textContent='Salvar liberação';const status=document.createElement('p');status.setAttribute('role','status');box.append(apply,status);
+ apply.onclick=async()=>{if(pointAccessBusy||$('save-entry')?.dataset.saving==='true'||document.documentElement.hasAttribute('data-gestao-read-only'))return;const old=data['📅 Sessões'];const saved=old.find(x=>String(x.id)===String(row.id));if(!saved)return;const ids=checks.filter(x=>x.checked).map(x=>x.value);const updated={...saved,sessionAccess:'selected',sessionMembers:ids,updatedAt:new Date().toISOString()};pointAccessBusy=true;apply.disabled=true;data['📅 Sessões']=old.map(x=>x===saved?updated:x);try{save();await verifySavedRow('📅 Sessões',updated);Object.assign(row,updated);release.textContent='👥 Liberar ('+ids.length+')';status.textContent='Liberação salva. Publique os dados dos médiuns.';window.dispatchEvent(new Event('gestao-dados-salvos'));}catch(e){data['📅 Sessões']=old;status.textContent='Falha ao confirmar: '+e.message;}finally{pointAccessBusy=false;apply.disabled=false;}};
+ wrap.append(open,release,box);host.append(wrap);
+ }
+ if(!host.childElementCount)host.textContent='Nenhuma sessão encontrada.';
+}
+$('session-search').oninput=drawSessionList;drawSessionList();
 const remove=document.createElement('button');remove.type='button';remove.id='delete-session';remove.textContent='Excluir sessão';remove.style.background='#9e3c3c';$('entry').querySelector('.actions').append(remove);
 remove.onclick=e=>{if(!remove.dataset.delete){e.stopPropagation();$('save-feedback').textContent='Selecione uma sessão salva para excluir.';}};
 $('session-record-select').onchange=()=>{
@@ -3080,7 +3108,7 @@ const match=x=>String(x||'').trim().toLocaleLowerCase('pt-BR')===name;
 return {email:m.email.trim().toLowerCase(),dados:{
 medium:m,
 tarefas:arr('🧹 Tarefas').filter(t=>match(t.medium)),
-sessoes:arr('📅 Sessões').filter(s=>String(s.data||'').trim()&&String(s.tipo||'').trim()).map(s=>({id:s.id,data:s.data,tipo:s.tipo,hora:s.hora,observacoes:s.observacoes,presencas:Array.isArray(s.presencas)?s.presencas.filter(p=>match(p.nome)):[]})),
+sessoes:arr('📅 Sessões').filter(s=>String(s.data||'').trim()&&String(s.tipo||'').trim()&&(s.sessionAccess!=='selected'||(m.id!=null&&Array.isArray(s.sessionMembers)&&s.sessionMembers.map(String).includes(String(m.id))))).map(s=>({id:s.id,data:s.data,tipo:s.tipo,hora:s.hora,observacoes:s.observacoes,presencas:Array.isArray(s.presencas)?s.presencas.filter(p=>match(p.nome)):[]})),
 mensalidades:window.GESTAO_MONTHLY_ROWS(arr('🗓️ Mensalidades').filter(t=>match(t.medium))),
 financeiro:arr('💰 Financeiro').filter(t=>match(t.medium)),
 ...mediumPortalExtras(source,m)
