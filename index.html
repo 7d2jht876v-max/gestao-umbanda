@@ -2043,10 +2043,20 @@ function compactStudies(){
  bulk.append(batchButton,picker,hint,progress,status,stop);heading.before(bulk);
  if(window.gestaoStudyImportReport){status.textContent=window.gestaoStudyImportReport;}
  const blocked=()=>pointAccessBusy||debtAttachmentReading||window.GESTAO_UNSAVED_FORM||document.documentElement.hasAttribute('data-gestao-read-only')||$('save-entry')?.dataset.saving==='true';
- batchButton.onclick=()=>{if(blocked()){status.textContent='Salve as alterações em andamento antes de importar.';return;}picker.click();};
+ const savePending=document.createElement('button');savePending.type='button';savePending.textContent='Salvar cadastro pendente';savePending.hidden=true;status.after(savePending);
+ const importBusy=()=>pointAccessBusy||debtAttachmentReading||$('save-entry')?.dataset.saving==='true';
+ function explainImportBlock(){
+  savePending.hidden=true;
+  if(document.documentElement.hasAttribute('data-gestao-read-only')){status.textContent='Importação disponível somente para administrador com permissão de edição.';return;}
+  if(importBusy()){status.textContent='Aguarde a gravação ou preparação dos anexos em andamento e toque novamente.';return;}
+  if(window.GESTAO_UNSAVED_FORM){formCard.hidden=false;savePending.hidden=false;status.textContent='Existe um cadastro pendente. Confira os campos e toque em Salvar cadastro pendente. Depois toque em Importar vídeos em lote.';return;}
+  status.textContent='Selecione novamente os vídeos.';
+ }
+ savePending.onclick=async()=>{if(importBusy()||document.documentElement.hasAttribute('data-gestao-read-only'))return;formCard.hidden=false;if(!form.reportValidity()){formCard.scrollIntoView({block:'start'});return;}savePending.disabled=true;try{await form.saveBeforeSync();if(bulk.isConnected){savePending.hidden=!window.GESTAO_UNSAVED_FORM;status.textContent=window.GESTAO_UNSAVED_FORM?'Cadastro ainda não salvo. Confira os campos e tente novamente.':'Cadastro salvo. Toque em Importar vídeos em lote.';}}catch(e){status.textContent='Não foi possível salvar: '+(e.message||'Tente novamente.');}finally{savePending.disabled=false;}};
+ batchButton.onclick=()=>{if(blocked()){explainImportBlock();return;}savePending.hidden=true;status.textContent='';picker.click();};
  stop.onclick=()=>{stopping=true;stop.disabled=true;};
  picker.onchange=async()=>{
- const files=[...picker.files];picker.value='';if(!files.length)return;if(blocked())return;
+ const files=[...picker.files];picker.value='';if(!files.length)return;if(blocked()){explainImportBlock();return;}
  if(typeof window.GESTAO_STORAGE_UPLOAD!=='function'){status.textContent='Conecte-se como administrador para importar.';return;}
  const section='🎓 Estudos';let saved=0,duplicates=0,processed=0;const failures=[];stopping=false;stop.disabled=false;
  pointAccessBusy=true;debtAttachmentReading=true;batchButton.disabled=true;add.disabled=true;stop.hidden=false;progress.hidden=false;progress.max=files.length;progress.value=0;
