@@ -2178,7 +2178,7 @@ function compactGeneralRecords(){
  const allowed=()=>meds.filter(m=>Array.isArray(row.curaMembers)&&row.curaMembers.map(String).includes(String(m.id)));release.textContent='👥 Liberar ('+allowed().length+')';
  release.onclick=()=>{formCard.hidden=false;const edit=detail.querySelector('[data-edit]');if(!edit)return;edit.click();const access=$('cura-access');if(access){access.open=true;access.scrollIntoView({block:'start'});}};
  if(!document.documentElement.hasAttribute('data-gestao-read-only'))wrap.append(release);else title.style.gridColumn='1/-1';
- }else title.style.gridColumn='1/-1';
+ }else if(['🛒 Compras','🎤 Palestras','🎥 Videoaulas','📜 Código de ética do templo'].includes(tab)&&!document.documentElement.hasAttribute('data-gestao-read-only')){const release=document.createElement('button');release.type='button';release.textContent='👥 Liberar ('+(Array.isArray(row.portalMembers)?row.portalMembers.length:0)+')';release.style.cssText='margin:0;background:#70452d;color:#ffdb45;white-space:normal';const box=document.createElement('div');box.hidden=true;box.style.cssText='grid-column:1/-1;padding:12px;border:1px solid #bca58f;border-radius:10px';const checks=[];const all=document.createElement('button');all.type='button';all.textContent='Selecionar todos';all.onclick=()=>checks.forEach(x=>x.checked=true);box.append(all);for(const m of meds){const label=document.createElement('label'),cb=document.createElement('input');cb.type='checkbox';cb.value=String(m.id);cb.checked=(row.portalMembers||[]).map(String).includes(cb.value);cb.style.cssText='width:22px;height:22px;flex:none';label.style.cssText='display:flex;gap:8px;align-items:center;padding:8px 0';label.append(cb,document.createTextNode(m.nome||''));checks.push(cb);box.append(label);}const apply=document.createElement('button');apply.type='button';apply.textContent='Salvar liberação';const status=document.createElement('p');box.append(apply,status);release.onclick=()=>box.hidden=!box.hidden;apply.onclick=async()=>{if(pointAccessBusy||window.GESTAO_UNSAVED_FORM||$('save-entry')?.dataset.saving==='true')return;const old=data[tab],saved=old.find(x=>String(x.id)===String(row.id));if(!saved)return;const ids=checks.filter(x=>x.checked).map(x=>x.value),updated={...saved,portalMembers:ids,updatedAt:new Date().toISOString()};pointAccessBusy=true;apply.disabled=true;data[tab]=old.map(x=>x===saved?updated:x);try{save();await verifySavedRow(tab,updated);Object.assign(row,updated);release.textContent='👥 Liberar ('+ids.length+')';status.textContent='Liberação salva. Publique os dados dos médiuns.';window.dispatchEvent(new Event('gestao-dados-salvos'));}catch(e){data[tab]=old;status.textContent='Falha: '+e.message;}finally{pointAccessBusy=false;apply.disabled=false;}};wrap.append(release,box);}else title.style.gridColumn='1/-1';
  wrap.append(detail);wrap.dataset.search=norm([row.nome,row.titulo,row.tema,row.item,row.tarefa,row.medium,row.tipo,row.data,row.mes,row.numeroProntuario,title.textContent].join(' '));list.append(wrap);
  }
  if(table)table.parentElement.remove();search.oninput=()=>{for(const w of list.children)w.hidden=!w.dataset.search.includes(norm(search.value));};
@@ -2572,7 +2572,8 @@ const norm=x=>String(x||'').trim().toLocaleLowerCase('pt-BR');
 const name=norm(m.nome);
 const own=row=>!!name&&norm(row.medium)===name;
 const pick=(row,keys)=>Object.fromEntries(keys.filter(k=>row[k]!==undefined).map(k=>[k,row[k]]));
-const shared=(tab,keys)=>arr(tab).map(r=>pick(r,keys));
+const explicitlyReleased=r=>m.id!=null&&Array.isArray(r.portalMembers)&&r.portalMembers.map(String).includes(String(m.id));
+const shared=(tab,keys)=>arr(tab).filter(r=>Array.isArray(r.portalMembers)?explicitlyReleased(r):true).map(r=>pick(r,keys));
 const guardianVisible=row=>own(row)&&(row.orixaPointReleasedTo===undefined||(pointOwner(row,arr('👥 Médiuns'))?.id!=null&&String(m.id||'')!==''&&row.orixaPointReleasedTo===String(m.id)&&String(pointOwner(row,arr('👥 Médiuns')).id)===String(m.id)));
 const ownOrixaPoints=arr(orixaPointTab).filter(own);
 const visibleOrixaPoints=ownOrixaPoints.filter(r=>r.orixaPointReleasedTo===undefined||(m.id!=null&&String(m.id)!==''&&r.orixaPointReleasedTo===String(m.id)));
@@ -2583,6 +2584,8 @@ resumoFinanceiro:dashboardFinanceSourceRows(source,localStorage,localKey).filter
 camarinhasResumo:(()=>{const statusKey=localKey+'_financeiro_extra_status_v1',paymentsKey=localKey+'_camarinha_pagamentos_v1';let statuses={},payments={};try{statuses=JSON.parse(localStorage.getItem(statusKey)||'{}')||{}}catch(e){}try{payments=JSON.parse(localStorage.getItem(paymentsKey)||'{}')||{}}catch(e){}return Array.from({length:9},(_,i)=>{const label='Camarinha '+(i+1),id=name+'|Camarinha|'+label,base=Math.max(0,Math.round((Number(statuses['valor|'+id])||0)*100)),list=Array.isArray(payments[id])?payments[id]:[],paid=list.reduce((n,p)=>n+(Number.isFinite(Number(p.cents))?Math.max(0,Number(p.cents)):0),0);const received=paid>0?Math.min(base,paid):statuses[id]==='Pago'?base:0;return {nome:label,valor:base/100,pago:received/100,pendente:(base-received)/100,status:base>0&&received===base?'Pago':'Pendente'};});})(),
 inadimplencias:arr('📋 Inadimplências').filter(row=>!!name&&norm(row.nome)===name).map(row=>pick(row,['mensalidade','loja','camarinha','sessaoExu','sessaoEspecial'])),
 agenda:arr('📆 Agenda diária').filter(r=>r.medium==='Todos os médiuns'?Array.isArray(r.agendaMediumIds)&&m.id!=null&&r.agendaMediumIds.map(String).includes(String(m.id)):own(r)).map(r=>pick(r,['data','hora','horaFim','rotina','realizada','observacoes'])),
+compras:arr('🛒 Compras').filter(explicitlyReleased).map(r=>pick(r,['item','quantidade','status'])),
+palestras:arr('🎤 Palestras').filter(explicitlyReleased).map(r=>pick(r,['tema','data','hora','palestrante','conteudo','observacoes'])),
 etica:shared('📜 Código de ética do templo',['texto']),
 historia:shared('📖 História do templo',['titulo','texto','anexos']),
 perguntasRespostas:shared('❓ Perguntas e respostas',['titulo','texto','anexos']),
@@ -2863,8 +2866,8 @@ for(const row of records){const card=document.createElement('div');card.classNam
 }
 
 function recordsPanel(key,title,cols){
-const target=panel(title),records=Array.isArray(d[key])?d[key]:[];
-const restricted=new Set(['curaProntuarios','camarinhasLiberadas','exerciciosCamarinhas','filosofia','elementosOrixas','chamadaOrixas','ervasOrixas','jogosOraculares','ambientesEnergeticos','estudoPrivado','orixasTemplo','camarinhas2027','defesaPsiquica','comoCortarPapel','linhasTrabalho','pontosGuardioes','pontosOrixas','axes','axesOrixas','axesSemana']);
+const target=panel(title),records=key==='pontosOrixas'&&d.ocultarPontosOrixas===true?[]:Array.isArray(d[key])?d[key]:[];
+const restricted=new Set(['compras','palestras','curaProntuarios','camarinhasLiberadas','exerciciosCamarinhas','filosofia','elementosOrixas','chamadaOrixas','ervasOrixas','jogosOraculares','ambientesEnergeticos','estudoPrivado','orixasTemplo','camarinhas2027','defesaPsiquica','comoCortarPapel','linhasTrabalho','pontosGuardioes','pontosOrixas','axes','axesOrixas','axesSemana']);
 if(!records.length){const p=document.createElement('p');p.textContent=restricted.has(key)?'🔒 Nenhum conteúdo liberado para você no momento. A liberação é feita pelo administrador conforme seu nível de desenvolvimento.':'Nenhum conteúdo publicado no momento.';target.append(p);if(restricted.has(key))buttons[buttons.length-1].dataset.awaitingRelease='true';}
 for(const row of records){
 const card=document.createElement('div');card.className='portal-entry';
@@ -2884,7 +2887,9 @@ target.append(card);
 }
 return target;
 }
-recordsPanel('etica','📜 Código de ética',[['texto','Código de ética']]);
+recordsPanel('compras','🛒 Compras',[['item','Material'],['quantidade','Quantidade'],['status','Situação']]);
+recordsPanel('palestras','🎤 Palestras',[['tema','Tema'],['data','Data'],['hora','Horário'],['palestrante','Palestrante'],['conteudo','Conteúdo'],['observacoes','Observações']]);
+recordsPanel('etica','📜 Código de ética do templo',[['texto','Código de ética']]);
 recordsPanel('historia','📖 História do templo',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 recordsPanel('perguntasRespostas','❓ Perguntas e respostas',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 recordsPanel('historiaCigana','📖 História do povo cigano',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
@@ -3002,7 +3007,7 @@ recordsPanel('comoCortarPapel','✂️ Como cortar papel',[['titulo','Título'],
 recordsPanel('defesaPsiquica','🛡️ Defesa psíquica',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 recordsPanel('biblioteca','📚 Biblioteca',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
 recordsPanel('linhasTrabalho','⚒️ Linhas de Trabalho Templo Xangô',[['titulo','Título'],['texto','Conteúdo'],['anexos','Anexos','attachments']]);
-if(d.ocultarPontosOrixas!==true)recordsPanel('pontosOrixas','🌿 Pontos riscados dos meus orixás',[['orixa','Orixá'],['imagem','Ponto riscado','image'],['significado','Significado do ponto']]);
+recordsPanel('pontosOrixas','🌿 Pontos riscados dos meus orixás',[['orixa','Orixá'],['imagem','Ponto riscado','image'],['significado','Significado do ponto']]);
 const muralPanel=panel('📷 Mural de eventos');
 const muralButton=buttons[buttons.length-1],showMuralPanel=muralButton.onclick;
 const muralContent=document.createElement('div');muralPanel.append(muralContent);
@@ -3091,7 +3096,7 @@ if(sections[i]===summary||/mensalidades/i.test(title))financeItems.push(button);
 else (entries.find(entry=>entry.pattern.test(title))||extra).items.push(button);
 button.onclick=()=>{home.hidden=true;sub.hidden=true;back.hidden=false;financeTop.hidden=true;menuHeading.textContent=match?match[2]:title;original();if(sections[i]===summary)void refreshMemberFinance();sections[i].scrollIntoView({block:'start',behavior:'auto'});};
 });
-for(const entry of [...entries,extra]){if(!entry.items.length)continue;const tile=document.createElement('button');tile.type='button';makeTile(tile,entry.icon,entry.title);tile.onclick=()=>{if((entry.title==='Meu perfil'||entry.title==='Mural de eventos')&&entry.items.length===1){entry.items[0].click();return;}showCategory(entry);};home.append(tile);}
+home.classList.remove('mp-tile-grid');home.classList.add('mp-tile-grid');const layout=document.createElement('style');layout.textContent='.portal-medium .mp-mirror-home{display:block}.portal-medium .mp-mirror-home[hidden]{display:none!important}';home.classList.add('mp-mirror-home');home.append(layout);const adminGroups=[['Administração',/cadastro|financeiro|mensalidades|inadimplências|agenda|sessões|tarefas|compras|comunicados|aniversariantes|datas comemorativas|mural|notificações/i],['Estudos e fundamentos',/ética|história|perguntas|estudo|umbanda|filosofia|velas|características|atabaque|cartas|ambientes|defesa|biblioteca|videoaulas|linhas de trabalho|baralho/i],['Atividades espirituais',/axés templo|palestras|prontuário sessão de cura/i],['Guardiões',/guardiões|escala de axé|como cortar papel/i],['Camarinhas',/camarinhas|orixás|chamada|sítios vibratórios/i],['Outros conteúdos',/./]];const remainingButtons=new Set(buttons);for(const [label,pattern] of adminGroups){const items=[...remainingButtons].filter(b=>pattern.test(b.textContent));if(!items.length)continue;const group=document.createElement('div');group.style.margin='18px 0';const heading=document.createElement('h3');heading.textContent=label;heading.style.color='#70452d';const grid=document.createElement('div');grid.className='mp-tile-grid';items.forEach(b=>{remainingButtons.delete(b);grid.append(b);});group.append(heading,grid);home.append(group);}
 const monthly=financeItems.find(b=>b!==buttons[sections.indexOf(summary)]);
 if(monthly){const shortcut=document.createElement('button');shortcut.type='button';shortcut.textContent='Ver minhas mensalidades';shortcut.onclick=()=>monthly.click();summary.append(shortcut);}
 showHome();
