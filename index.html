@@ -2901,7 +2901,8 @@ function mediumProjectSummary(source){
   nome:row.nome,centavos:Number.isSafeInteger(row.centavos)&&row.centavos>=0?row.centavos:null
  }));
  const arrecadado=list.reduce((total,row)=>total+(row?.tipo==='doacao'&&Number.isSafeInteger(row.centavos)&&row.centavos>0?row.centavos:0),0);
- return {itens,arrecadado};
+ const fotos=list.filter(row=>row?.tipo==='foto').flatMap(row=>Array.isArray(row.anexos)?row.anexos:[]).filter(file=>file&&typeof file.url==='string'&&/^gestao-storage:[a-f0-9]{64}$/.test(file.url)).map(file=>({nome:file.nome||'Foto do projeto',mime:file.mime||'',tamanho:file.tamanho,url:file.url}));
+ return {itens,arrecadado,fotos};
 }
 function renderMediumProjectSummary(target,project){
  const curaProjectMoney=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
@@ -2923,6 +2924,17 @@ function renderMediumProjectSummary(target,project){
  const total=make('p','Total do projeto: ');total.append(make('strong',price(expense)));
  const raised=make('p','Total arrecadado: ');raised.append(make('strong',price(project.arrecadado)));
  target.append(total,raised);
+ const fotos=Array.isArray(project.fotos)?project.fotos:[];
+ target.append(make('h3','Fotos do projeto'));
+ if(!fotos.length)target.append(make('p','Nenhuma foto publicada.'));
+ for(const file of fotos){
+  if(!file||!/^gestao-storage:[a-f0-9]{64}$/.test(file.url||''))continue;
+  const card=make('div');card.style.cssText='border:1px solid #dbcfc5;border-radius:12px;padding:10px;margin:10px 0';
+  const label=make('p',file.nome||'Foto do projeto');const image=make('img');image.alt=file.nome||'Foto do projeto';image.style.cssText='display:block;width:100%;max-height:420px;object-fit:contain';image.hidden=true;
+  const button=make('button','👁️ Visualizar foto');button.type='button';const status=make('p');status.setAttribute('role','status');
+  button.onclick=async()=>{if(!image.hidden){image.hidden=true;button.textContent='👁️ Visualizar foto';return;}button.disabled=true;status.textContent='Abrindo foto…';try{const url=await window.GESTAO_STORAGE_OPEN(file.url);if(!card.isConnected)return;image.onload=()=>{status.textContent='';};image.onerror=()=>{status.textContent='Formato de imagem não suportado neste aparelho.';image.hidden=true;button.textContent='👁️ Visualizar foto';};image.src=url;image.hidden=false;button.textContent='Recolher foto';}catch(e){status.textContent='Não foi possível abrir a foto. Tente novamente.';}finally{button.disabled=false;}};
+  card.append(label,button,status,image);target.append(card);
+ }
 }
 function mediumPortalExtras(source,m){
 const arr=k=>Array.isArray(source[k])?source[k]:[];
@@ -3770,7 +3782,7 @@ msg('Conectado: '+user.email+' • Acesso individual para consulta dos seus dado
 let mediumPublishBusy=false;
 let mediumManualRequested=false;
 let mediumAutoRetryAt=0;
-const mediumPublishedVersionKey=()=>localKey+'-medium-published-version-acl2-'+activeAdminId;
+const mediumPublishedVersionKey=()=>localKey+'-medium-published-version-acl3-'+activeAdminId;
 const mediumAccessQueueKey=()=>localKey+'-medium-access-pending-'+activeAdminId;
 window.addEventListener('gestao-acesso-confirmado',()=>{
  if(role!=='admin'||desktopAdmin||!activeAdminId)return;
