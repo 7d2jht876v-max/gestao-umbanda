@@ -565,7 +565,11 @@ function renderMuralEventos(){
  draw();
 }
 const curaProjectKey='Projeto de informatização e melhorias da cura';
-let curaProjectOpen=false;
+let curaProjectOpen=false,curaProjectAccessObserver;
+function updateCuraProjectAccess(){
+ const locked=document.documentElement.hasAttribute('data-cloud-locked')||document.documentElement.hasAttribute('data-gestao-read-only');
+ document.querySelectorAll('#cura-project input[type=text]').forEach(input=>{input.readOnly=locked;});
+}
 const curaProjectMoney=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 function curaProjectCents(value){
  const raw=value.trim().replace(/^R\$\s*/i,'');
@@ -613,7 +617,7 @@ function renderCuraProject(intro){
   price.oninput=()=>{price.setCustomValidity('');markDirty();refreshTotal();};
   if(!locked){const b=button('Retirar item',()=>{if(!busy&&writable()){line.remove();rowUI.delete(item.id);markDirty();refreshTotal();}},line);b.className='cura-edit';}
   rowUI.set(item.id,{name,price,locked});itemHost.append(line);
-  if(!writable()){name.readOnly=true;price.readOnly=true;}
+  name.readOnly=price.readOnly=!writable();
   return name;
  }
  for(const item of fixed)addRow({...original.get(item.id),...item},true);
@@ -700,6 +704,11 @@ function renderCuraProject(intro){
  box.ontoggle=()=>{if(box.isConnected)curaProjectOpen=box.open;};
  drawPhotos();refreshTotal();
  intro.after(box);
+ if(!curaProjectAccessObserver){
+  curaProjectAccessObserver=new MutationObserver(updateCuraProjectAccess);
+  curaProjectAccessObserver.observe(html,{attributes:true,attributeFilter:['data-cloud-locked','data-gestao-read-only']});
+ }
+ updateCuraProjectAccess();
 }
 
 const configs={
