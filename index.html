@@ -2904,6 +2904,7 @@ function mediumProjectSummary(source){
  return {itens,arrecadado};
 }
 function renderMediumProjectSummary(target,project){
+ const curaProjectMoney=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
  const make=(tag,text)=>{const el=document.createElement(tag);if(text)el.textContent=text;return el;};
  const price=cents=>Number.isSafeInteger(cents)&&cents>=0?curaProjectMoney.format(cents/100):'Não informado';
  const items=Array.isArray(project.itens)?project.itens:[];
