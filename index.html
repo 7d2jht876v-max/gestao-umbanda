@@ -615,8 +615,9 @@ function renderCuraProject(intro){
   const name=make('input');name.type='text';name.maxLength=120;name.value=item.nome||'';name.placeholder='Ex.: suporte para tablet';
   const label=make('label','Nome do item');label.append(name);line.append(label);
   if(locked)name.setAttribute('data-cura-fixed-name','');else name.oninput=markDirty;
-  const price=make('input');price.type='text';price.inputMode='decimal';price.maxLength=18;price.placeholder='0,00';
-  if(Number.isSafeInteger(item.centavos))price.value=(item.centavos/100).toFixed(2).replace('.',',');
+  const price=make('input');price.type='text';price.inputMode='decimal';price.maxLength=24;price.placeholder='R$ 0,00';
+  if(Number.isSafeInteger(item.centavos))price.value=curaProjectMoney.format(item.centavos/100);
+  price.onblur=()=>{const cents=curaProjectCents(price.value);if(Number.isSafeInteger(cents))price.value=curaProjectMoney.format(cents/100);};
   const priceLabel=make('label','Valor do item (R$)');
   if(locked)price.setAttribute('aria-label','Valor '+(item.id==='maca'?'da maca':'do tablet')+' (R$)');
   priceLabel.append(price);line.append(priceLabel);
