@@ -2480,7 +2480,7 @@ function compactGeneralRecords(){
  for(const td of [...tr.cells]){const block=document.createElement('div');block.style.cssText='margin-bottom:10px;min-width:0';if(td.dataset.label){const label=document.createElement('strong');label.textContent=td.dataset.label;block.append(label,document.createElement('br'));}while(td.firstChild)block.append(td.firstChild);detail.append(block);}
  if(cura){detail.append(curaHistoryPanel(row,false));if(!document.documentElement.hasAttribute('data-gestao-read-only')){const next=document.createElement('button');next.type='button';next.textContent='+ Nova consulta';next.onclick=()=>{
  if(pointAccessBusy||debtAttachmentReading||$('save-entry')?.dataset.saving==='true')return;
- if(window.GESTAO_UNSAVED_FORM&&form.dataset.novaConsulta==='true'&&String(form.dataset.editId)===String(row.id)){formCard.hidden=false;formCard.scrollIntoView({block:'start'});return;}
+ if(window.GESTAO_UNSAVED_FORM&&form.dataset.novaConsulta==='true'&&String(form.dataset.editId)===String(row.id)){formCard.hidden=false;form.querySelector('.cura-return-heading')?.scrollIntoView({block:'start'});return;}
  if(window.GESTAO_UNSAVED_FORM&&curaFormHasChanges(form)&&!confirm('Há alterações ainda não salvas. Deseja descartá-las?'))return;
  const saved=(data[tab]||[]).find(r=>String(r.id)===String(row.id));if(!saved){alert('Prontuário não encontrado. Atualize os dados.');return;}
  formCard.hidden=false;form.dataset.editId=String(saved.id);form.dataset.novaConsulta='true';delete form.dataset.autosave;
@@ -2490,7 +2490,7 @@ function compactGeneralRecords(){
  $('cura-access').querySelectorAll('.cura-member').forEach(cb=>cb.checked=(saved.curaMembers||[]).map(String).includes(cb.value));
  curaToggleCadastro(form,true);$('f_data').required=true;
  const today=new Date();$('f_data').value=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
- $('save-entry').textContent='Salvar nova consulta';window.GESTAO_UNSAVED_FORM=true;form.dispatchEvent(new Event('input',{bubbles:true}));captureProtectedDraft();formCard.scrollIntoView({block:'start'});$('f_data').focus();
+ $('save-entry').textContent='Salvar nova consulta';window.GESTAO_UNSAVED_FORM=true;form.dispatchEvent(new Event('input',{bubbles:true}));captureProtectedDraft();const heading=form.querySelector('.cura-return-heading');if(heading){heading.style.scrollMarginTop='150px';heading.scrollIntoView({block:'start'});}else formCard.scrollIntoView({block:'start'});
  };detail.append(next);}}
  if(cura&&files.length){const attachments=document.createElement('div');attachments.innerHTML=debtAttachmentLinks(files);detail.append(attachments);}
  detail.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{formCard.hidden=false;}));
@@ -2595,12 +2595,12 @@ function curaHistoryPanel(row,includeCurrent=false){
  return panel;
 }
 function curaToggleCadastro(form,hide){
- form.querySelector('.cura-history-panel')?.remove();
- if(hide){const row=(data['📋 Prontuário sessão de cura']||[]).find(r=>String(r.id)===String(form.dataset.editId));if(row){const anchor=form.querySelector('label[for="f_data"]');if(anchor)anchor.before(curaHistoryPanel(row,true));}}
+ form.querySelector('.cura-history-panel')?.remove();form.querySelector('.cura-return-heading')?.remove();
+ if(hide){const row=(data['📋 Prontuário sessão de cura']||[]).find(r=>String(r.id)===String(form.dataset.editId));if(row){const anchor=form.querySelector('label[for="f_data"]');if(anchor){const history=curaHistoryPanel(row,true);const note=document.createElement('p');note.className='muted';note.textContent='Consultas anteriores — somente leitura.';history.prepend(note);const heading=document.createElement('h3');heading.className='cura-return-heading';heading.style.cssText='grid-column:1/-1;border-top:2px solid #70452d;padding-top:16px;margin-top:16px';heading.textContent='Nova consulta — preencher somente abaixo';anchor.before(history,heading);}}}
 
  for(const key of ['numeroProntuario','responsavel','nome','dataNascimento','telefone','endereco','bairro','cidade']){
  const field=form.querySelector('#f_'+key),label=form.querySelector('label[for="f_'+key+'"]');
- for(const el of [field,label])if(el){if(hide)el.style.setProperty('display','none','important');else el.style.removeProperty('display');}
+ if(field){field.readOnly=hide;field.tabIndex=hide?-1:0;}for(const el of [field,label])if(el){if(hide)el.style.setProperty('display','none','important');else el.style.removeProperty('display');}
  }
 }
 function curaPhoneDisplay(value){const d=String(value??'').replace(/\D/g,'');return d.length>2?d.slice(0,2)+'- '+d.slice(2):d;}
