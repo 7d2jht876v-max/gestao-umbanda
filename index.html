@@ -2478,7 +2478,7 @@ function compactGeneralRecords(){
  title.textContent=[row.nome||row.titulo||row.tema||row.item||row.tarefa||row.medium||row.tipo||'Cadastro '+(i+1),tab==='🎂 Aniversariantes do Templo'?birthdayAdminDetails(row.dataNascimento)||'Data de nascimento não informada':row.data?formatDateBR(row.data):row.mes||'',files.length?'📎 '+files.length:''].filter(Boolean).join(' · ');
  const detail=document.createElement('div');detail.hidden=true;detail.style.cssText='grid-column:1/-1;border:1px solid #bca58f;border-radius:10px;padding:12px;min-width:0;overflow-wrap:anywhere';
  for(const td of [...tr.cells]){const block=document.createElement('div');block.style.cssText='margin-bottom:10px;min-width:0';if(td.dataset.label){const label=document.createElement('strong');label.textContent=td.dataset.label;block.append(label,document.createElement('br'));}while(td.firstChild)block.append(td.firstChild);detail.append(block);}
- if(cura){detail.append(curaHistoryPanel(row,false));if(!document.documentElement.hasAttribute('data-gestao-read-only')){const next=document.createElement('button');next.type='button';next.textContent='+ Nova consulta';next.onclick=()=>{
+ if(cura){detail.append(curaHistoryPanel(row,true));if(!document.documentElement.hasAttribute('data-gestao-read-only')){const next=document.createElement('button');next.type='button';next.textContent='+ Nova consulta';next.onclick=()=>{
  if(pointAccessBusy||debtAttachmentReading||$('save-entry')?.dataset.saving==='true')return;
  if(window.GESTAO_UNSAVED_FORM&&form.dataset.novaConsulta==='true'&&String(form.dataset.editId)===String(row.id)){formCard.hidden=false;form.querySelector('.cura-return-heading')?.scrollIntoView({block:'start'});return;}
  if(window.GESTAO_UNSAVED_FORM&&curaFormHasChanges(form)&&!confirm('Há alterações ainda não salvas. Deseja descartá-las?'))return;
@@ -2491,7 +2491,7 @@ function compactGeneralRecords(){
  curaToggleCadastro(form,true);$('f_data').required=true;
  const today=new Date();$('f_data').value=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
  $('save-entry').textContent='Salvar nova consulta';window.GESTAO_UNSAVED_FORM=true;form.dispatchEvent(new Event('input',{bubbles:true}));captureProtectedDraft();const heading=form.querySelector('.cura-return-heading');if(heading){heading.style.scrollMarginTop='150px';heading.scrollIntoView({block:'start'});}else formCard.scrollIntoView({block:'start'});
- };const surgery=curaSurgeryPanel(row);detail.append(surgery.panel);const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';const addSurgery=document.createElement('button');addSurgery.type='button';addSurgery.textContent='+ Nova cirurgia';addSurgery.onclick=surgery.open;actions.append(next,addSurgery);detail.append(actions);}}
+ };const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';const addSurgery=document.createElement('button');addSurgery.type='button';addSurgery.textContent='+ Nova cirurgia';addSurgery.onclick=()=>detail.querySelector('.cura-history-panel')?.openSurgery?.();actions.append(next,addSurgery);detail.append(actions);}}
  if(cura&&files.length){const attachments=document.createElement('div');attachments.innerHTML=debtAttachmentLinks(files);detail.append(attachments);}
  detail.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{formCard.hidden=false;}));
  title.setAttribute('aria-expanded','false');title.onclick=()=>{detail.hidden=!detail.hidden;title.setAttribute('aria-expanded',String(!detail.hidden));};
@@ -2605,7 +2605,7 @@ function curaHistoryActions(row,consult,index,block,panel){
  else if(isCurrent)Object.assign(updated,patch);else Object.assign(updated.consultasAnteriores[index],patch);
  updated.updatedAt=new Date().toISOString();busy=true;pointAccessBusy=true;edit.disabled=remove.disabled=true;status.textContent='Salvando…';
  try{data[tab]=data[tab].map(r=>r===original?updated:r);save();await verifySavedRow(tab,updated);
- const inForm=panel.closest('#entry');const fresh=curaHistoryPanel(updated,!!inForm);if(inForm){const note=document.createElement('p');note.className='muted';note.textContent='Consultas anteriores — use Editar ou Excluir para alterar.';fresh.prepend(note);}panel.replaceWith(fresh);const msg=document.createElement('p');msg.setAttribute('role','status');msg.textContent=del?'Consulta excluída neste aparelho. Confira a sincronização.':'Consulta atualizada neste aparelho. Confira a sincronização.';fresh.prepend(msg);window.dispatchEvent(new Event('gestao-dados-salvos'));
+ const inForm=panel.closest('#entry');const fresh=curaHistoryPanel(updated,true);if(inForm){const note=document.createElement('p');note.className='muted';note.textContent='Consultas anteriores — use Editar ou Excluir para alterar.';fresh.prepend(note);}panel.replaceWith(fresh);const msg=document.createElement('p');msg.setAttribute('role','status');msg.textContent=del?'Consulta excluída neste aparelho. Confira a sincronização.':'Consulta atualizada neste aparelho. Confira a sincronização.';fresh.prepend(msg);window.dispatchEvent(new Event('gestao-dados-salvos'));
  }catch(error){data[tab]=data[tab].map(r=>r===updated?original:r);try{save();await window.GESTAO_STORAGE_FLUSH();}catch{}status.textContent='Não foi possível confirmar a alteração: '+error.message;}
  finally{busy=false;pointAccessBusy=false;edit.disabled=remove.disabled=false;}
  }
@@ -2616,8 +2616,8 @@ function curaHistoryActions(row,consult,index,block,panel){
  saveButton.onclick=async()=>{const patch={};for(const [key,field] of inputs){if(!field.reportValidity())return;patch[key]=field.value.trim();if(['data','retorno','dataCirurgiaEspiritual'].includes(key)&&patch[key]){const dt=new Date(patch[key]+'T00:00:00Z');if(!Number.isFinite(dt.getTime())||dt.toISOString().slice(0,10)!==patch[key]){status.textContent='Confira as datas.';return;}}}saveButton.disabled=true;try{await change(patch);}finally{saveButton.disabled=false;}};
  };
 }
-function curaSurgeryPanel(row){
- const tab='📋 Prontuário sessão de cura', panel=document.createElement('section');
+function curaSurgeryPanel(row,panel){
+ const tab='📋 Prontuário sessão de cura';
  panel.style.cssText='grid-column:1/-1;border:1px solid #bca58f;border-radius:10px;padding:12px;margin:12px 0;overflow-wrap:anywhere';
  const readonly=document.documentElement.hasAttribute('data-gestao-read-only');
  const getRow=()=> (data[tab]||[]).find(r=>String(r.id)===String(row.id));
@@ -2632,7 +2632,7 @@ function curaSurgeryPanel(row){
   if(expected&&JSON.stringify(list.find(x=>x.id===entry.id))!==JSON.stringify(expected)){status.textContent='Registro alterado. Atualize a tela.';return false;}
   const updated={...original,cirurgiasEspirituais:remove?list.filter(x=>x.id!==entry.id):expected?list.map(x=>x.id===entry.id?entry:x):[...list,entry],updatedAt:new Date().toISOString()};
   busy=true;pointAccessBusy=true;status.textContent='Salvando…';
-  try{data[tab]=data[tab].map(x=>x===original?updated:x);save();await verifySavedRow(tab,updated);draw();status.textContent='Cirurgia '+(remove?'excluída':'salva')+' neste aparelho. Confira a sincronização.';window.dispatchEvent(new Event('gestao-dados-salvos'));return true;}
+  try{data[tab]=data[tab].map(x=>x===original?updated:x);save();await verifySavedRow(tab,updated);const fresh=curaHistoryPanel(updated,true);panel.replaceWith(fresh);fresh.prepend(status);status.textContent='Cirurgia '+(remove?'excluída':'salva')+' neste aparelho. Confira a sincronização.';window.dispatchEvent(new Event('gestao-dados-salvos'));return true;}
   catch(e){data[tab]=data[tab].map(x=>x===updated?original:x);try{save();await window.GESTAO_STORAGE_FLUSH();}catch{}status.textContent='Falha ao confirmar: '+e.message;return false;}
   finally{busy=false;pointAccessBusy=false;}
  }
@@ -2645,21 +2645,20 @@ function curaSurgeryPanel(row){
   apply.onclick=async()=>{const entry={id:existing?.id||crypto.randomUUID()};for(const [k,f] of inputs){if(!f.reportValidity())return;entry[k]=f.value.trim();}const dt=new Date(entry.data+'T00:00:00Z');if(!Number.isFinite(dt.getTime())||dt.toISOString().slice(0,10)!==entry.data){status.textContent='Informe uma data válida.';return;}apply.disabled=true;try{if(await change(entry,false,existing))box.remove();}finally{apply.disabled=false;}};
   box.scrollIntoView({block:'nearest'});
  }
- function draw(){panel.replaceChildren();const list=getRow()?.cirurgiasEspirituais||[];const h=document.createElement('h3');h.textContent='Histórico de cirurgias espirituais ('+list.length+')';panel.append(h);
-  for(const entry of list.slice().reverse()){const item=document.createElement('article');item.style.cssText='border-top:1px solid #bca58f;padding:12px 0';for(const [k,label] of fields){if(!entry[k])continue;const p=document.createElement('p');p.style.whiteSpace='pre-wrap';p.textContent=label+': '+(k==='data'?formatDateBR(entry[k]):entry[k]);item.append(p);}if(!readonly){const e=button('Editar cirurgia'),d=button('Excluir cirurgia');d.style.background='#9e3c3c';e.onclick=()=>editor(entry);d.onclick=()=>{if(confirm('Excluir somente esta cirurgia?'))void change(entry,true,entry);};item.append(e,d);}panel.append(item);}panel.append(status);
- }
- draw();return {panel,open:()=>editor(null)};
+ function itemFor(entry){const item=document.createElement('article');item.style.cssText='border-top:1px solid #bca58f;padding:12px 0';for(const [k,label] of fields){if(!entry[k])continue;const p=document.createElement('p');p.style.whiteSpace='pre-wrap';p.textContent=label+': '+(k==='data'?formatDateBR(entry[k]):entry[k]);item.append(p);}if(!readonly){const e=button('Editar cirurgia'),d=button('Excluir cirurgia');d.style.background='#9e3c3c';e.onclick=()=>editor(entry);d.onclick=()=>{if(confirm('Excluir somente esta cirurgia?'))void change(entry,true,entry);};item.append(e,d);}return item;}
+ panel.append(status);return {itemFor,open:()=>editor(null)};
 }
+
 function curaHistoryPanel(row,includeCurrent=false){
  const panel=document.createElement('section');panel.className='cura-history-panel';panel.style.cssText='grid-column:1/-1;border:1px solid #bca58f;border-radius:10px;padding:12px;margin:12px 0;overflow-wrap:anywhere';
  const rows=[...(Array.isArray(row.consultasAnteriores)?row.consultasAnteriores:[])];if(includeCurrent&&curaHasConsultation(row))rows.push(row);
- const title=document.createElement('h3');title.textContent='Histórico de consultas ('+rows.length+')';panel.append(title);
- if(!rows.length){const p=document.createElement('p');p.textContent='Nenhuma consulta anterior.';panel.append(p);}
+ const surgeries=Array.isArray(row.cirurgiasEspirituais)?row.cirurgiasEspirituais:[];const title=document.createElement('h3');title.textContent='Histórico de atendimentos ('+(rows.length+surgeries.length)+')';panel.append(title);const surgery=curaSurgeryPanel(row,panel);panel.openSurgery=surgery.open;
+ if(!rows.length&&!surgeries.length){const p=document.createElement('p');p.textContent='Nenhum atendimento anterior.';panel.append(p);}
  const dateKey=value=>{const v=String(value??'').trim();const br=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);const iso=br?br[3]+'-'+br[2]+'-'+br[1]:v;const dt=new Date(iso+'T00:00:00Z');return /^\d{4}-\d{2}-\d{2}$/.test(iso)&&Number.isFinite(dt.getTime())&&dt.toISOString().slice(0,10)===iso?iso:'';};
- const ordered=rows.map((consult,index)=>({consult,index,date:dateKey(consult.data)})).sort((a,b)=>a.date===b.date?b.index-a.index:a.date<b.date?1:-1);
- for(const [i,{consult,index}] of ordered.entries()){
+ const ordered=rows.map((consult,index)=>({consult,index,date:dateKey(consult.data)})).concat(surgeries.map((entry,index)=>({entry,index,date:dateKey(entry.data)}))).sort((a,b)=>a.date===b.date?b.index-a.index:a.date<b.date?1:-1);
+ let number=rows.length;for(const {consult,index,entry} of ordered){if(entry){const item=surgery.itemFor(entry);const heading=document.createElement('strong');heading.textContent='Cirurgia espiritual — '+(formatDateBR(entry.data)||'Data não informada');item.prepend(heading);panel.append(item);continue;}
  const block=document.createElement('article');block.style.cssText='border-top:1px solid #bca58f;padding:12px 0';
- const heading=document.createElement('strong');heading.textContent='Consulta '+(rows.length-i)+' — '+(formatDateBR(consult.data)||'Data não informada');block.append(heading);
+ const heading=document.createElement('strong');heading.textContent='Consulta '+(number--)+' — '+(formatDateBR(consult.data)||'Data não informada');block.append(heading);
  for(const [key,label,type] of configs['📋 Prontuário sessão de cura']){if(['numeroProntuario','nome','dataNascimento','telefone','endereco','bairro','cidade','data'].includes(key)||consult[key]==null||consult[key]==='')continue;const p=document.createElement('p');p.style.whiteSpace='pre-wrap';p.textContent=label+': '+(type==='date'?formatDateBR(consult[key]):consult[key]);block.append(p);}curaHistoryActions(row,consult,index,block,panel);panel.append(block);}
  return panel;
 }
