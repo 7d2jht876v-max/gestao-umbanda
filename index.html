@@ -2655,10 +2655,12 @@ function curaHistoryPanel(row,includeCurrent=false){
  const rows=[...(Array.isArray(row.consultasAnteriores)?row.consultasAnteriores:[])];if(includeCurrent&&curaHasConsultation(row))rows.push(row);
  const title=document.createElement('h3');title.textContent='Histórico de consultas ('+rows.length+')';panel.append(title);
  if(!rows.length){const p=document.createElement('p');p.textContent='Nenhuma consulta anterior.';panel.append(p);}
- for(const [i,consult] of rows.slice().reverse().entries()){
+ const dateKey=value=>{const v=String(value??'').trim();const br=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);const iso=br?br[3]+'-'+br[2]+'-'+br[1]:v;const dt=new Date(iso+'T00:00:00Z');return /^\d{4}-\d{2}-\d{2}$/.test(iso)&&Number.isFinite(dt.getTime())&&dt.toISOString().slice(0,10)===iso?iso:'';};
+ const ordered=rows.map((consult,index)=>({consult,index,date:dateKey(consult.data)})).sort((a,b)=>a.date===b.date?b.index-a.index:a.date<b.date?1:-1);
+ for(const [i,{consult,index}] of ordered.entries()){
  const block=document.createElement('article');block.style.cssText='border-top:1px solid #bca58f;padding:12px 0';
  const heading=document.createElement('strong');heading.textContent='Consulta '+(rows.length-i)+' — '+(formatDateBR(consult.data)||'Data não informada');block.append(heading);
- for(const [key,label,type] of configs['📋 Prontuário sessão de cura']){if(['numeroProntuario','nome','dataNascimento','telefone','endereco','bairro','cidade','data'].includes(key)||consult[key]==null||consult[key]==='')continue;const p=document.createElement('p');p.style.whiteSpace='pre-wrap';p.textContent=label+': '+(type==='date'?formatDateBR(consult[key]):consult[key]);block.append(p);}curaHistoryActions(row,consult,rows.length-1-i,block,panel);panel.append(block);}
+ for(const [key,label,type] of configs['📋 Prontuário sessão de cura']){if(['numeroProntuario','nome','dataNascimento','telefone','endereco','bairro','cidade','data'].includes(key)||consult[key]==null||consult[key]==='')continue;const p=document.createElement('p');p.style.whiteSpace='pre-wrap';p.textContent=label+': '+(type==='date'?formatDateBR(consult[key]):consult[key]);block.append(p);}curaHistoryActions(row,consult,index,block,panel);panel.append(block);}
  return panel;
 }
 function curaToggleCadastro(form,hide){
