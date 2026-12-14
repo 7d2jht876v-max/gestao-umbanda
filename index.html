@@ -2478,7 +2478,7 @@ function compactGeneralRecords(){
  title.textContent=[row.nome||row.titulo||row.tema||row.item||row.tarefa||row.medium||row.tipo||'Cadastro '+(i+1),tab==='🎂 Aniversariantes do Templo'?birthdayAdminDetails(row.dataNascimento)||'Data de nascimento não informada':row.data?formatDateBR(row.data):row.mes||'',files.length?'📎 '+files.length:''].filter(Boolean).join(' · ');
  const detail=document.createElement('div');detail.hidden=true;detail.style.cssText='grid-column:1/-1;border:1px solid #bca58f;border-radius:10px;padding:12px;min-width:0;overflow-wrap:anywhere';
  for(const td of [...tr.cells]){const block=document.createElement('div');block.style.cssText='margin-bottom:10px;min-width:0';if(td.dataset.label){const label=document.createElement('strong');label.textContent=td.dataset.label;block.append(label,document.createElement('br'));}while(td.firstChild)block.append(td.firstChild);detail.append(block);}
- if(cura){const history=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Histórico de consultas ('+(row.consultasAnteriores||[]).length+')';history.append(summary);for(const consult of (row.consultasAnteriores||[])){const block=document.createElement('div');block.style.cssText='border-top:1px solid #bbb;padding:10px 0';for(const [key,label,type] of configs[tab]){if(['numeroProntuario','nome','dataNascimento','telefone','endereco','bairro','cidade'].includes(key)||!consult[key])continue;const p=document.createElement('p');p.textContent=label+': '+(type==='date'?formatDateBR(consult[key]):consult[key]);block.append(p);}history.append(block);}detail.append(history);if(!document.documentElement.hasAttribute('data-gestao-read-only')){const next=document.createElement('button');next.type='button';next.textContent='+ Nova consulta';next.onclick=()=>{if(window.GESTAO_UNSAVED_FORM&&!confirm('Descartar alterações não salvas?'))return;const edit=detail.querySelector('[data-edit]');if(!edit)return;edit.click();form.dataset.novaConsulta='true';curaToggleCadastro(form,true);for(const key of ['data','motivo','observacoes','puruna','banhoEnergetico','corVela','chas','pomada','outros','dataCirurgiaEspiritual','obsCirurgiaEspiritual','orientacoes','retorno','situacao']){const field=$('f_'+key);if(field){field.value='';field.setCustomValidity('');}}$('save-entry').textContent='Salvar nova consulta';form.dispatchEvent(new Event('input',{bubbles:true}));$('f_data').focus();};detail.append(next);}}
+ if(cura){detail.append(curaHistoryPanel(row,false));if(!document.documentElement.hasAttribute('data-gestao-read-only')){const next=document.createElement('button');next.type='button';next.textContent='+ Nova consulta';next.onclick=()=>{if(window.GESTAO_UNSAVED_FORM&&!confirm('Descartar alterações não salvas?'))return;const edit=detail.querySelector('[data-edit]');if(!edit)return;edit.click();form.dataset.novaConsulta='true';curaToggleCadastro(form,true);for(const key of ['data','motivo','observacoes','puruna','banhoEnergetico','corVela','chas','pomada','outros','dataCirurgiaEspiritual','obsCirurgiaEspiritual','orientacoes','retorno','situacao']){const field=$('f_'+key);if(field){field.value='';field.setCustomValidity('');}}$('save-entry').textContent='Salvar nova consulta';form.dispatchEvent(new Event('input',{bubbles:true}));$('f_data').focus();};detail.append(next);}}
  if(cura&&files.length){const attachments=document.createElement('div');attachments.innerHTML=debtAttachmentLinks(files);detail.append(attachments);}
  detail.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{formCard.hidden=false;}));
  title.setAttribute('aria-expanded','false');title.onclick=()=>{detail.hidden=!detail.hidden;title.setAttribute('aria-expanded',String(!detail.hidden));};
@@ -2559,7 +2559,21 @@ function agendaSetResponsible(row,previous,members,explicitAll){
  const ids=agendaCurrentMediumIds(members);if(!ids.length)throw Error('Cadastre os médiuns antes de selecionar todos.');
  row.agendaMediumIds=ids;
 }
+function curaHistoryPanel(row,includeCurrent=false){
+ const panel=document.createElement('section');panel.className='cura-history-panel';panel.style.cssText='grid-column:1/-1;border:1px solid #bca58f;border-radius:10px;padding:12px;margin:12px 0;overflow-wrap:anywhere';
+ const rows=[...(Array.isArray(row.consultasAnteriores)?row.consultasAnteriores:[])];if(includeCurrent)rows.push(row);
+ const title=document.createElement('h3');title.textContent='Histórico de consultas ('+rows.length+')';panel.append(title);
+ if(!rows.length){const p=document.createElement('p');p.textContent='Nenhuma consulta anterior.';panel.append(p);}
+ for(const [i,consult] of rows.slice().reverse().entries()){
+ const block=document.createElement('article');block.style.cssText='border-top:1px solid #bca58f;padding:12px 0';
+ const heading=document.createElement('strong');heading.textContent='Consulta '+(rows.length-i)+' — '+(formatDateBR(consult.data)||'Data não informada');block.append(heading);
+ for(const [key,label,type] of configs['📋 Prontuário sessão de cura']){if(['numeroProntuario','nome','dataNascimento','telefone','endereco','bairro','cidade','data'].includes(key)||consult[key]==null||consult[key]==='')continue;const p=document.createElement('p');p.style.whiteSpace='pre-wrap';p.textContent=label+': '+(type==='date'?formatDateBR(consult[key]):consult[key]);block.append(p);}panel.append(block);}
+ return panel;
+}
 function curaToggleCadastro(form,hide){
+ form.querySelector('.cura-history-panel')?.remove();
+ if(hide){const row=(data['📋 Prontuário sessão de cura']||[]).find(r=>String(r.id)===String(form.dataset.editId));if(row){const anchor=form.querySelector('label[for="f_data"]');if(anchor)anchor.before(curaHistoryPanel(row,true));}}
+
  for(const key of ['numeroProntuario','responsavel','nome','dataNascimento','telefone','endereco','bairro','cidade']){
  const field=form.querySelector('#f_'+key),label=form.querySelector('label[for="f_'+key+'"]');
  for(const el of [field,label])if(el){if(hide)el.style.setProperty('display','none','important');else el.style.removeProperty('display');}
