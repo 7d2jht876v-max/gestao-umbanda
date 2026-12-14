@@ -2491,7 +2491,7 @@ function compactGeneralRecords(){
  curaToggleCadastro(form,true);$('f_data').required=true;
  const today=new Date();$('f_data').value=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
  $('save-entry').textContent='Salvar nova consulta';window.GESTAO_UNSAVED_FORM=true;form.dispatchEvent(new Event('input',{bubbles:true}));captureProtectedDraft();const heading=form.querySelector('.cura-return-heading');if(heading){heading.style.scrollMarginTop='150px';heading.scrollIntoView({block:'start'});}else formCard.scrollIntoView({block:'start'});
- };detail.append(next);}}
+ };const surgery=curaSurgeryPanel(row);detail.append(surgery.panel);const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';const addSurgery=document.createElement('button');addSurgery.type='button';addSurgery.textContent='+ Nova cirurgia';addSurgery.onclick=surgery.open;actions.append(next,addSurgery);detail.append(actions);}}
  if(cura&&files.length){const attachments=document.createElement('div');attachments.innerHTML=debtAttachmentLinks(files);detail.append(attachments);}
  detail.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{formCard.hidden=false;}));
  title.setAttribute('aria-expanded','false');title.onclick=()=>{detail.hidden=!detail.hidden;title.setAttribute('aria-expanded',String(!detail.hidden));};
@@ -2615,6 +2615,40 @@ function curaHistoryActions(row,consult,index,block,panel){
  const saveButton=make('Salvar alterações da consulta'),cancel=make('Cancelar');editor.append(saveButton,cancel);block.append(editor);cancel.onclick=()=>editor.remove();
  saveButton.onclick=async()=>{const patch={};for(const [key,field] of inputs){if(!field.reportValidity())return;patch[key]=field.value.trim();if(['data','retorno','dataCirurgiaEspiritual'].includes(key)&&patch[key]){const dt=new Date(patch[key]+'T00:00:00Z');if(!Number.isFinite(dt.getTime())||dt.toISOString().slice(0,10)!==patch[key]){status.textContent='Confira as datas.';return;}}}saveButton.disabled=true;try{await change(patch);}finally{saveButton.disabled=false;}};
  };
+}
+function curaSurgeryPanel(row){
+ const tab='📋 Prontuário sessão de cura', panel=document.createElement('section');
+ panel.style.cssText='grid-column:1/-1;border:1px solid #bca58f;border-radius:10px;padding:12px;margin:12px 0;overflow-wrap:anywhere';
+ const readonly=document.documentElement.hasAttribute('data-gestao-read-only');
+ const getRow=()=> (data[tab]||[]).find(r=>String(r.id)===String(row.id));
+ const button=(label)=>{const b=document.createElement('button');b.type='button';b.textContent=label;return b;};
+ const fields=[['data','Data da cirurgia'],['responsavel','Responsável pelo atendimento'],['tipo','Tipo de cirurgia espiritual'],['observacoes','Observações'],['orientacoes','Orientações pós-cirurgia']];
+ const status=document.createElement('p');status.setAttribute('role','status');
+ let busy=false;
+ async function change(entry,remove=false,expected=null){
+  if(readonly||busy||pointAccessBusy||debtAttachmentReading||window.GESTAO_UNSAVED_FORM||$('save-entry')?.dataset.saving==='true'){status.textContent='Salve ou cancele as alterações pendentes antes de continuar.';return false;}
+  const original=getRow();if(!original){status.textContent='Prontuário não encontrado.';return false;}
+  const list=Array.isArray(original.cirurgiasEspirituais)?original.cirurgiasEspirituais:[];
+  if(expected&&JSON.stringify(list.find(x=>x.id===entry.id))!==JSON.stringify(expected)){status.textContent='Registro alterado. Atualize a tela.';return false;}
+  const updated={...original,cirurgiasEspirituais:remove?list.filter(x=>x.id!==entry.id):expected?list.map(x=>x.id===entry.id?entry:x):[...list,entry],updatedAt:new Date().toISOString()};
+  busy=true;pointAccessBusy=true;status.textContent='Salvando…';
+  try{data[tab]=data[tab].map(x=>x===original?updated:x);save();await verifySavedRow(tab,updated);draw();status.textContent='Cirurgia '+(remove?'excluída':'salva')+' neste aparelho. Confira a sincronização.';window.dispatchEvent(new Event('gestao-dados-salvos'));return true;}
+  catch(e){data[tab]=data[tab].map(x=>x===updated?original:x);try{save();await window.GESTAO_STORAGE_FLUSH();}catch{}status.textContent='Falha ao confirmar: '+e.message;return false;}
+  finally{busy=false;pointAccessBusy=false;}
+ }
+ function editor(existing){
+  if(readonly||panel.querySelector('.cura-surgery-editor'))return;
+  const box=document.createElement('div');box.className='cura-surgery-editor';box.style.cssText='display:grid;gap:8px;margin-top:12px';
+  const inputs=new Map();
+  for(const [k,label] of fields){const l=document.createElement('label');l.textContent=label;const f=document.createElement(['observacoes','orientacoes'].includes(k)?'textarea':'input');if(k==='data'){curaNumericDate(f);f.required=true;}f.value=existing?.[k]??(k==='responsavel'?getRow()?.responsavel||'Equipe Dr. Pedro':'');l.append(f);box.append(l);inputs.set(k,f);}
+  const apply=button('Salvar cirurgia'),cancel=button('Cancelar');box.append(apply,cancel);panel.append(box);cancel.onclick=()=>box.remove();
+  apply.onclick=async()=>{const entry={id:existing?.id||crypto.randomUUID()};for(const [k,f] of inputs){if(!f.reportValidity())return;entry[k]=f.value.trim();}const dt=new Date(entry.data+'T00:00:00Z');if(!Number.isFinite(dt.getTime())||dt.toISOString().slice(0,10)!==entry.data){status.textContent='Informe uma data válida.';return;}apply.disabled=true;try{if(await change(entry,false,existing))box.remove();}finally{apply.disabled=false;}};
+  box.scrollIntoView({block:'nearest'});
+ }
+ function draw(){panel.replaceChildren();const list=getRow()?.cirurgiasEspirituais||[];const h=document.createElement('h3');h.textContent='Histórico de cirurgias espirituais ('+list.length+')';panel.append(h);
+  for(const entry of list.slice().reverse()){const item=document.createElement('article');item.style.cssText='border-top:1px solid #bca58f;padding:12px 0';for(const [k,label] of fields){if(!entry[k])continue;const p=document.createElement('p');p.style.whiteSpace='pre-wrap';p.textContent=label+': '+(k==='data'?formatDateBR(entry[k]):entry[k]);item.append(p);}if(!readonly){const e=button('Editar cirurgia'),d=button('Excluir cirurgia');d.style.background='#9e3c3c';e.onclick=()=>editor(entry);d.onclick=()=>{if(confirm('Excluir somente esta cirurgia?'))void change(entry,true,entry);};item.append(e,d);}panel.append(item);}panel.append(status);
+ }
+ draw();return {panel,open:()=>editor(null)};
 }
 function curaHistoryPanel(row,includeCurrent=false){
  const panel=document.createElement('section');panel.className='cura-history-panel';panel.style.cssText='grid-column:1/-1;border:1px solid #bca58f;border-radius:10px;padding:12px;margin:12px 0;overflow-wrap:anywhere';
