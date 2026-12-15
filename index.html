@@ -2468,10 +2468,11 @@ function compactGeneralRecords(){
  formCard.hidden=!window.GESTAO_UNSAVED_FORM&&!form.dataset.editId;
  const add=document.createElement('button');add.type='button';add.textContent=cura?'+ Novo prontuário':'+ Novo cadastro';add.style.cssText='width:100%;margin:0 0 12px;background:#70452d;color:#ffdb45';add.onclick=()=>{if(form.dataset.editId){if(window.GESTAO_UNSAVED_FORM&&!confirm('Descartar alterações não salvas?'))return;skipDraftCapture=true;window.GESTAO_UNSAVED_FORM=false;render();const fresh=$('entry');if(fresh){fresh.closest('.card').hidden=false;fresh.scrollIntoView({block:'start'});}return;}formCard.hidden=false;formCard.scrollIntoView({block:'start'});};
  const close=document.createElement('button');close.type='button';close.textContent='▲ Recolher formulário';close.onclick=()=>{formCard.hidden=true;};form.prepend(close);
- const heading=card.querySelector('h2');heading.before(add);heading.textContent=cura?'Prontuários cadastrados':'Cadastros ('+rows.length+')';
+ const heading=card.querySelector('h2');heading.before(add);heading.textContent=cura?'Prontuários cadastrados ('+rows.length+')':'Cadastros ('+rows.length+')';
  const search=document.createElement('input');search.type='search';search.placeholder=cura?'Pesquisar por número ou nome...':'Pesquisar cadastro...';search.setAttribute('aria-label',search.placeholder);heading.after(search);
  const list=document.createElement('div');list.style.marginTop='12px';card.append(list);
- for(const [i,row] of rows.entries()){
+ const orderedRecords=Array.from(rows.entries());if(cura){const numericRecordNumber=row=>{const raw=String(row.numeroProntuario??'').trim();return /^\d+$/.test(raw)?Number(raw):Infinity;};orderedRecords.sort((a,b)=>{const x=numericRecordNumber(a[1]),y=numericRecordNumber(b[1]);return x===y?a[0]-b[0]:x<y?-1:1;});}
+ for(const [i,row] of orderedRecords){
  const tr=trs[i];if(!tr)continue;const wrap=document.createElement('div');wrap.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:10px;align-items:start';
  const title=document.createElement('button');title.type='button';title.style.cssText='background:#70452d;color:#ffdb45;margin:0;text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:0;min-height:44px';
  const files=Array.isArray(row.anexos)?row.anexos:Array.isArray(row.anexosDebitos)?row.anexosDebitos:[];
