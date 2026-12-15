@@ -2497,6 +2497,7 @@ function compactGeneralRecords(){
  if(cura&&files.length){const attachments=document.createElement('div');attachments.innerHTML=debtAttachmentLinks(files);detail.append(attachments);}
  detail.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{formCard.hidden=false;}));
  title.setAttribute('aria-expanded','false');title.onclick=()=>{detail.hidden=!detail.hidden;title.setAttribute('aria-expanded',String(!detail.hidden));};
+ if(cura){const controls=document.createElement('div');controls.style.cssText='display:flex;justify-content:flex-end;margin:0 0 10px';const collapse=document.createElement('button');collapse.type='button';collapse.textContent='▲ Recolher';collapse.style.cssText='background:#70452d;color:#ffdb45;margin:0;width:auto;min-height:44px';collapse.onclick=()=>{detail.hidden=true;title.setAttribute('aria-expanded','false');title.focus({preventScroll:true});title.scrollIntoView({block:'nearest'});};controls.append(collapse);detail.prepend(controls);}
  wrap.append(title);
  if(cura){
  const release=document.createElement('button');release.type='button';release.style.cssText='background:#70452d;color:#ffdb45;margin:0;min-height:44px;white-space:normal';
