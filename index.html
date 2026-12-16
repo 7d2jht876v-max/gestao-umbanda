@@ -833,6 +833,10 @@ options.fiscalMeasure=['UN','KG','L','CX','PCT','M'];
 options.fiscalStatus=['Pendente de conferência','Conferida'];
 configs['📦 Produtos fiscais']=[['nome','Nome do produto'],['estabelecimento','Estabelecimento','fiscalUnit'],['codigo','Código interno'],['gtin','Código de barras'],['categoria','Categoria'],['ncm','NCM'],['cest','CEST'],['origem','Origem fiscal'],['unidade','Unidade','fiscalMeasure'],['custo','Preço de custo (R$)'],['venda','Preço de venda (R$)'],['estoque','Saldo informado','number'],['minimo','Estoque mínimo','number'],['fornecedor','Fornecedor'],['observacoes','Observações','textarea']];
 configs['🧾 Entradas fiscais']=[['nome','Fornecedor'],['estabelecimento','Estabelecimento','fiscalUnit'],['cnpjFornecedor','CNPJ fornecedor'],['cnpjDestino','CNPJ destinatário'],['chave','Chave NF-e (44 dígitos)'],['numero','Número da nota'],['data','Data de emissão','date'],['valor','Total (R$)'],['itens','Itens da nota (conferência)','textarea'],['situacao','Situação','fiscalStatus'],['observacoes','Observações','textarea']];
+options.fiscalPayment=['PIX','Dinheiro','Cartão de débito','Cartão de crédito','Outro'];
+const fiscalSaleFields=[['nome','Nome do cliente'],['cpfCnpj','CPF/CNPJ do cliente (quando aplicável)'],['data','Data da venda','date'],['itens','Produtos, quantidades e valores — conferência','textarea'],['valor','Total da venda (R$)'],['pagamento','Forma de pagamento','fiscalPayment'],['observacoes','Observações','textarea']];
+configs['🛒 Venda Matriz']=fiscalSaleFields;
+configs['🏪 Venda Filial']=fiscalSaleFields;
 const sections=Object.keys(configs).filter(s=>s!=='📋 Inadimplências'&&s!==curaProjectKey);const financeTab=sections.indexOf('💰 Financeiro');sections.splice(financeTab>=0?financeTab+1:1,0,'📋 Inadimplências');
 const weeklyAxeTabIndex=sections.indexOf('📅 Axés da semana');if(weeklyAxeTabIndex>=0){const weeklyAxeTab=sections.splice(weeklyAxeTabIndex,1)[0];sections.splice(sections.indexOf('🌿 Axés orixás')+1,0,weeklyAxeTab);}
 const gameTabIndex=sections.indexOf('🔮 Jogo de tarô cigano e Búzios');
@@ -1695,7 +1699,7 @@ const nav=$('nav');nav.classList.toggle('dashboard-home',home);
 document.documentElement.classList.toggle('gestao-dashboard-home',home);
 const available=sections.filter(s=>s!==sections[0]&&s!=='🗓️ Mensalidades'&&s!=='🎥 Videoaulas'&&s!=='🕯️ Camarinhas'&&s!=='🤲 Doações'&&s!=='📖 O que é a Umbanda?');
 const groups=[
-['Administração',/Médiuns|Ingresso de novos médiuns|cadastro de médiuns|Financeiro|Produtos fiscais|Entradas fiscais|Inadimplências|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas|Mural de eventos/],
+['Administração',/Médiuns|Ingresso de novos médiuns|cadastro de médiuns|Financeiro|Produtos fiscais|Entradas fiscais|Venda Matriz|Venda Filial|Inadimplências|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas|Mural de eventos/],
 ['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|Cor das velas|Características dos Orixás|Estudos|história do atabaque|Como jogar cartas|Ambientes energéticos|Defesa psíquica|Biblioteca|Linhas de Trabalho Templo Xangô/],
 ['Atividades espirituais',/Axés da semana|Palestras|Prontuário sessão de cura/],
 ['Guardiões',/^(?:🌿 Axés$|.*Escala de axé para a mesa Exu|.*Pontos riscados dos guardiões|.*Como cortar papel)$/],
@@ -2051,6 +2055,19 @@ const values={nome:val(emit,'xNome'),estabelecimento:unidade,cnpjFornecedor:val(
 for(const [k,v] of Object.entries(values)){const el=$('f_'+k);if(el)el.value=v;}
 status.textContent='Prévia preenchida. Confira e use Salvar. XML original e autorização SEFAZ não foram validados.';
 }catch(err){status.textContent=err.message;}};
+});
+}
+if(current==='🛒 Venda Matriz'||current==='🏪 Venda Filial'){
+const saleTab=current;
+queueMicrotask(()=>{
+if(current!==saleTab||!$('entry')||$('fiscal-sale-notice'))return;
+const form=$('entry'),panel=document.createElement('div');panel.id='fiscal-sale-notice';
+panel.innerHTML='<p style="background:#fff3d7;color:#50321f;padding:12px;border-radius:8px"><strong>'+ (saleTab==='🏪 Venda Filial'?'Filial — CNPJ 43.873.822/0002-70':'Matriz — CNPJ a confirmar') +'</strong><br>Registro interno de venda. Não é documento fiscal. Estoque e financeiro não são movimentados automaticamente.</p><label for="fiscal-sale-product">Consultar produto cadastrado</label><select id="fiscal-sale-product"><option value="">Selecione um produto</option></select><button type="button" id="fiscal-sale-add">Adicionar produto à descrição</button>';
+form.prepend(panel);
+const unit=saleTab==='🏪 Venda Filial'?'Filial':'Matriz',products=(data['📦 Produtos fiscais']||[]).filter(p=>p.estabelecimento===unit);
+const select=$('fiscal-sale-product');products.forEach((p,i)=>select.add(new Option(p.nome+' — R$ '+(p.venda||'não informado'),String(i))));
+$('fiscal-sale-add').onclick=()=>{if(select.value==='')return;const p=products[Number(select.value)],field=$('f_itens');if(!p||!field)return;field.value+=(field.value?'\n':'')+p.nome+' | '+(p.codigo||'')+' | quantidade: 1 | preço unitário: R$ '+(p.venda||'a informar');field.dispatchEvent(new Event('input',{bubbles:true}));};
+const actions=form.querySelector('.actions');if(actions){const b=document.createElement('button');b.type='button';b.textContent='Emitir NF-e — indisponível';b.disabled=true;b.title='Aguardando credenciamento e integração fiscal';b.style.cssText='background:#777;color:white;opacity:.8';actions.append(b);const msg=document.createElement('p');msg.textContent='Emissão oficial bloqueada: falta credenciamento, configuração tributária e integração SEFAZ.';actions.after(msg);}
 });
 }
 const fields=configs[current];if(fields&&!Array.isArray(data[current]))data[current]=[];if(current==='👥 Médiuns')monthlyDraft={};if(!fields&&current!==sections[0]){$('view').innerHTML='<div class="card"><h2>'+esc(sectionLabel(current))+'</h2><p>Não foi possível carregar este módulo. Volte ao painel inicial e tente novamente.</p></div>';return;}if(!fields){
