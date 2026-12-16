@@ -828,6 +828,11 @@ study:['Videoaula','Material de estudo','Outro'],yesno:['Sim','Não'],payment:['
 };
 configs['🔮 Jogo de tarô cigano e Búzios']=[['nome','Nome do consulente'],['data','Data','date'],['taroCigano','Jogo de tarô cigano — Sim ou Não','yesno'],['buzios','Jogo de Búzios — Sim ou Não','yesno'],['observacoes','Observações','textarea']];
 configs['🤲 Doações']=[['nome','Nome'],['nomeDoacao','Nome da doação'],['mes','Mês','month'],['valorDoado','Valor doado (R$)','debtmoney']];
+options.fiscalUnit=['Matriz','Filial'];
+options.fiscalMeasure=['UN','KG','L','CX','PCT','M'];
+options.fiscalStatus=['Pendente de conferência','Conferida'];
+configs['📦 Produtos fiscais']=[['nome','Nome do produto'],['estabelecimento','Estabelecimento','fiscalUnit'],['codigo','Código interno'],['gtin','Código de barras'],['categoria','Categoria'],['ncm','NCM'],['cest','CEST'],['origem','Origem fiscal'],['unidade','Unidade','fiscalMeasure'],['custo','Preço de custo (R$)'],['venda','Preço de venda (R$)'],['estoque','Saldo informado','number'],['minimo','Estoque mínimo','number'],['fornecedor','Fornecedor'],['observacoes','Observações','textarea']];
+configs['🧾 Entradas fiscais']=[['nome','Fornecedor'],['estabelecimento','Estabelecimento','fiscalUnit'],['cnpjFornecedor','CNPJ fornecedor'],['cnpjDestino','CNPJ destinatário'],['chave','Chave NF-e (44 dígitos)'],['numero','Número da nota'],['data','Data de emissão','date'],['valor','Total (R$)'],['itens','Itens da nota (conferência)','textarea'],['situacao','Situação','fiscalStatus'],['observacoes','Observações','textarea']];
 const sections=Object.keys(configs).filter(s=>s!=='📋 Inadimplências'&&s!==curaProjectKey);const financeTab=sections.indexOf('💰 Financeiro');sections.splice(financeTab>=0?financeTab+1:1,0,'📋 Inadimplências');
 const weeklyAxeTabIndex=sections.indexOf('📅 Axés da semana');if(weeklyAxeTabIndex>=0){const weeklyAxeTab=sections.splice(weeklyAxeTabIndex,1)[0];sections.splice(sections.indexOf('🌿 Axés orixás')+1,0,weeklyAxeTab);}
 const gameTabIndex=sections.indexOf('🔮 Jogo de tarô cigano e Búzios');
@@ -1690,7 +1695,7 @@ const nav=$('nav');nav.classList.toggle('dashboard-home',home);
 document.documentElement.classList.toggle('gestao-dashboard-home',home);
 const available=sections.filter(s=>s!==sections[0]&&s!=='🗓️ Mensalidades'&&s!=='🎥 Videoaulas'&&s!=='🕯️ Camarinhas'&&s!=='🤲 Doações'&&s!=='📖 O que é a Umbanda?');
 const groups=[
-['Administração',/Médiuns|Ingresso de novos médiuns|cadastro de médiuns|Financeiro|Inadimplências|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas|Mural de eventos/],
+['Administração',/Médiuns|Ingresso de novos médiuns|cadastro de médiuns|Financeiro|Produtos fiscais|Entradas fiscais|Inadimplências|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas|Mural de eventos/],
 ['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|Cor das velas|Características dos Orixás|Estudos|história do atabaque|Como jogar cartas|Ambientes energéticos|Defesa psíquica|Biblioteca|Linhas de Trabalho Templo Xangô/],
 ['Atividades espirituais',/Axés da semana|Palestras|Prontuário sessão de cura/],
 ['Guardiões',/^(?:🌿 Axés$|.*Escala de axé para a mesa Exu|.*Pontos riscados dos guardiões|.*Como cortar papel)$/],
@@ -2026,6 +2031,28 @@ $('history-form').onsubmit=e=>{e.preventDefault();const texto=body.value,titulo=
 return;
 }
 if(current==='🌿 Axés orixás'){configs[current]=configs['🌿 Axés'].map(field=>field.slice());if(!Array.isArray(data[current]))data[current]=[];}
+if(current==='🧾 Entradas fiscais'){
+queueMicrotask(()=>{
+if(current!=='🧾 Entradas fiscais'||!$('entry')||$('fiscal-xml'))return;
+const form=$('entry'),wrap=document.createElement('div');
+wrap.innerHTML='<label for="fiscal-xml">Importar XML de NF-e (prévia para conferência)</label><input id="fiscal-xml" type="file" accept=".xml,text/xml,application/xml"><p id="fiscal-xml-status" role="status">A importação não movimenta estoque nem financeiro automaticamente.</p>';form.prepend(wrap);
+$('fiscal-xml').onchange=async e=>{const status=$('fiscal-xml-status');try{
+const file=e.target.files[0];if(!file)return;if(file.size>5000000)throw Error('XML acima de 5 MB.');
+const xml=new DOMParser().parseFromString(await file.text(),'application/xml');
+const first=(node,tag)=>node?.getElementsByTagNameNS('*',tag)[0];const val=(node,tag)=>first(node,tag)?.textContent?.trim()||'';
+const inf=first(xml,'infNFe'),emit=first(inf,'emit'),dest=first(inf,'dest'),ide=first(inf,'ide');
+if(!inf||!emit||!dest||!ide||xml.getElementsByTagName('parsererror').length)throw Error('XML de NF-e inválido.');
+const chave=(inf.getAttribute('Id')||'').replace(/^NFe/,'');if(!/^\\d{44}$/.test(chave))throw Error('Chave inválida.');
+if((data[current]||[]).some(x=>x.chave===chave))throw Error('Nota já cadastrada.');
+const destino=val(dest,'CNPJ');if(!destino.startsWith('43873822'))throw Error('Nota não pertence à raiz CNPJ do templo.');
+const unidade=destino==='43873822000270'?'Filial':destino.slice(8,12)==='0001'?'Matriz':'';if(!unidade)throw Error('Estabelecimento não identificado.');
+const itens=[...inf.getElementsByTagNameNS('*','det')].map(d=>{const p=first(d,'prod');return [val(p,'cProd'),val(p,'xProd'),'NCM '+val(p,'NCM'),val(p,'qCom')+' '+val(p,'uCom'),'R$ '+val(p,'vProd')].join(' | ')}).join('\\n');
+const values={nome:val(emit,'xNome'),estabelecimento:unidade,cnpjFornecedor:val(emit,'CNPJ'),cnpjDestino:destino,chave,numero:val(ide,'nNF'),data:(val(ide,'dhEmi')||val(ide,'dEmi')).slice(0,10),valor:val(first(inf,'ICMSTot'),'vNF'),itens,situacao:'Pendente de conferência'};
+for(const [k,v] of Object.entries(values)){const el=$('f_'+k);if(el)el.value=v;}
+status.textContent='Prévia preenchida. Confira e use Salvar. XML original e autorização SEFAZ não foram validados.';
+}catch(err){status.textContent=err.message;}};
+});
+}
 const fields=configs[current];if(fields&&!Array.isArray(data[current]))data[current]=[];if(current==='👥 Médiuns')monthlyDraft={};if(!fields&&current!==sections[0]){$('view').innerHTML='<div class="card"><h2>'+esc(sectionLabel(current))+'</h2><p>Não foi possível carregar este módulo. Volte ao painel inicial e tente novamente.</p></div>';return;}if(!fields){
 $('view').innerHTML='<div class="home-dashboard-unified">'+dashboard()+'</div>';const homePanel=$('view').querySelector('.home-dashboard-unified');homePanel.querySelectorAll('.card').forEach(card=>{if(!card.querySelector('.dash-grid'))card.classList.add('home-detail-card')});const refreshDashboardSums=async()=>{
 const buttons=[$('dashboard-refresh'),$('finance-sums-refresh')].filter(Boolean);
