@@ -2080,6 +2080,13 @@ if(current==='🧾 Entradas fiscais'){
 queueMicrotask(()=>{
 if(current!=='🧾 Entradas fiscais'||!$('entry')||$('fiscal-xml'))return;
 const form=$('entry'),wrap=document.createElement('div');
+const stockPanel=document.createElement('div');stockPanel.className='card';stockPanel.innerHTML='<h2>Itens das notas de entrada</h2><p class="muted">Levantamento das notas cadastradas — não representa saldo após vendas.</p><div style="overflow-x:auto"><div style="min-width:340px"><div style="display:grid;grid-template-columns:2fr .8fr 1fr 1fr;gap:5px;font-weight:bold;font-size:12px"><span>Produto</span><span>Qtd.</span><span>Custo un. R$</span><span>Venda un. R$</span></div><div class="nf-stock-lines"></div></div></div>';
+const stockLines=stockPanel.querySelector('.nf-stock-lines');
+const fmt=n=>Number.isFinite(n)?n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4}):'—';
+const price=n=>{let t=String(n??'').trim().replace(/^R\$\s*/,'');if(!t)return NaN;if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');return Number(t);};
+function showItems(records){stockLines.replaceChildren();for(const record of records){for(const raw of String(record.itens||'').split(/\n/)){if(!raw.trim())continue;const parts=raw.split(' | ');const q=price((parts[3]||'').split(' ')[0]);const total=price(parts[4]);const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:2fr .8fr 1fr 1fr;gap:5px;padding:8px 0;border-bottom:1px solid #ddd;font-size:13px;align-items:center';const product=(parts[1]||raw)+' '+(record.numero?'(NF '+record.numero+')':'');const match=(data['📦 Produtos fiscais']||[]).filter(p=>String(p.codigo||'')===String(parts[0]||'')&&String(p.nome||'')===String(parts[1]||''));const sale=match.length===1?price(match[0].venda):NaN;for(const val of [product,Number.isFinite(q)?String(q):'—',fmt(q>0?total/q:NaN),fmt(sale)]){const cell=document.createElement('span');cell.style.overflowWrap='anywhere';cell.textContent=val;row.append(cell);}stockLines.append(row);}}if(!stockLines.children.length)stockLines.textContent='Nenhum item de nota cadastrado.';}
+showItems(data['🧾 Entradas fiscais']||[]);$('view').prepend(stockPanel);
+const itemsField=$('f_itens');if(itemsField)itemsField.addEventListener('input',()=>showItems([{itens:itemsField.value,numero:$('f_numero')?.value}]));
 const destField=$('f_cnpjDestino');if(destField&&!form.dataset.editId&&!destField.value)destField.value=fiscalCompanyCnpj;
 wrap.innerHTML='<label for="fiscal-xml">Importar XML de NF-e (prévia para conferência)</label><input id="fiscal-xml" type="file" accept=".xml,text/xml,application/xml"><p id="fiscal-xml-status" role="status">A importação não movimenta estoque nem financeiro automaticamente.</p>';form.prepend(wrap);
 $('fiscal-xml').onchange=async e=>{const status=$('fiscal-xml-status');try{
@@ -2095,7 +2102,7 @@ const unidade=$('f_estabelecimento')?.value||'';
 const itens=[...inf.getElementsByTagNameNS('*','det')].map(d=>{const p=first(d,'prod');return [val(p,'cProd'),val(p,'xProd'),'NCM '+val(p,'NCM'),val(p,'qCom')+' '+val(p,'uCom'),'R$ '+val(p,'vProd')].join(' | ')}).join('\\n');
 const values={nome:val(emit,'xNome'),estabelecimento:unidade,cnpjFornecedor:val(emit,'CNPJ'),cnpjDestino:destino,chave,numero:val(ide,'nNF'),data:(val(ide,'dhEmi')||val(ide,'dEmi')).slice(0,10),valor:val(first(inf,'ICMSTot'),'vNF'),itens,situacao:'Pendente de conferência'};
 for(const [k,v] of Object.entries(values)){const el=$('f_'+k);if(el)el.value=v;}
-status.textContent='Prévia preenchida. Confira e use Salvar. XML original e autorização SEFAZ não foram validados.';
+showItems([values]);status.textContent='Prévia preenchida. Confira e use Salvar. XML original e autorização SEFAZ não foram validados.';
 }catch(err){status.textContent=err.message;}};
 });
 }
