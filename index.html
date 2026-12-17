@@ -2650,6 +2650,31 @@ function compactGeneralRecords(){
  title.textContent=[cura&&recordNumber?'Nº '+recordNumber+' — '+recordName:recordName,tab==='🎂 Aniversariantes do Templo'?birthdayAdminDetails(row.dataNascimento)||'Data de nascimento não informada':row.data?formatDateBR(row.data):row.mes||'',files.length?'📎 '+files.length:''].filter(Boolean).join(' · ');
  const detail=document.createElement('div');detail.hidden=true;detail.style.cssText='grid-column:1/-1;border:1px solid #bca58f;border-radius:10px;padding:12px;min-width:0;overflow-wrap:anywhere';
  for(const td of [...tr.cells]){const block=document.createElement('div');block.style.cssText='margin-bottom:10px;min-width:0';if(td.dataset.label){const label=document.createElement('strong');label.textContent=td.dataset.label;block.append(label,document.createElement('br'));}while(td.firstChild)block.append(td.firstChild);detail.append(block);}
+ if(tab==='📋 Atendimentos'&&!document.documentElement.hasAttribute('data-gestao-read-only')){
+  const importWork=document.createElement('button');
+  importWork.type='button';
+  importWork.textContent='Importar para Trabalhos consulentes';
+  importWork.style.cssText='width:100%;white-space:normal;margin:0 0 12px';
+  importWork.onclick=()=>{
+   if(current!==tab||pointAccessBusy||debtAttachmentReading||$('save-entry')?.dataset.saving==='true'||document.documentElement.hasAttribute('data-gestao-read-only'))return;
+   if(window.GESTAO_UNSAVED_FORM&&!confirm('Descartar alterações não salvas e importar o atendimento salvo?'))return;
+   captureProtectedDraft();
+   current='📝 Trabalhos consulente';
+   skipDraftCapture=true;
+   render();
+   const draft=$('entry');
+   if(!draft||draft.dataset.editId||window.GESTAO_UNSAVED_FORM){alert('Confira o trabalho em edição antes de importar.');return;}
+   $('f_nome').value=row.nome||'';
+   $('f_telefone').value=row.telefone||'';
+   $('f_anotacoes').value=row.descricao||'';
+   draft.closest('.card').hidden=false;
+   draft.dispatchEvent(new Event('input',{bubbles:true}));
+   $('save-feedback').textContent='Confira os dados importados e salve o novo trabalho.';
+   $('f_tratamento').focus({preventScroll:true});
+   draft.scrollIntoView({block:'start'});
+  };
+  detail.prepend(importWork);
+ }
  if(cura){detail.append(curaHistoryPanel(row,true));if(!document.documentElement.hasAttribute('data-gestao-read-only')){const next=document.createElement('button');next.type='button';next.textContent='+ Nova consulta';next.onclick=()=>{
  if(pointAccessBusy||debtAttachmentReading||$('save-entry')?.dataset.saving==='true')return;
  if(window.GESTAO_UNSAVED_FORM&&form.dataset.novaConsulta==='true'&&String(form.dataset.editId)===String(row.id)){formCard.hidden=false;form.querySelector('.cura-return-heading')?.scrollIntoView({block:'start'});return;}
