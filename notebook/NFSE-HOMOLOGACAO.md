@@ -5,9 +5,9 @@ A emissão real continua desabilitada no Gestão Umbanda. Este utilitário é lo
 ## Configuração fiscal confirmada
 - São Jorge Loja Omim Mare Ltda. — matriz 51.512.410/0001-52.
 - Trabalhos espirituais — Passo Fundo/RS.
-- Código nacional 99.01.01 (990101 no XML), NBS 126060000.
+- Código nacional 04.09.01 (040901 no XML), NBS 123019900, conforme orientação da Prefeitura de Passo Fundo de 21/12/2026. ISSQN recolhido pelo Simples Nacional.
 - A1 validade informada: 07/08/2027 (a ferramenta lê a validade real).
-- Alíquota, regime e leiaute XML vigente precisam ser confirmados antes da integração.
+- Alíquota nominal do Simples de 6% informada pelo contribuinte (não equivale à alíquota isolada do ISSQN); parâmetros fiscais efetivos, regime e leiaute XML vigente precisam ser validados antes da integração. Não usar os códigos anteriores 99.01.01 e 126060000.
 
 ## No notebook Windows
 1. Com o contador, disponibilize o A1 (.pfx/.p12) em pasta privada diferente da pasta do aplicativo, fora do GitHub.

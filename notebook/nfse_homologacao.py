@@ -100,7 +100,7 @@ def prepare_dps(xml, cert):
         raise ValueError("Bloqueado: somente homologação (tpAmb=2).")
     if value(inf, "n:prest/n:CNPJ") != CNPJ:
         raise ValueError("CNPJ da DPS diferente da matriz configurada.")
-    if value(inf, "n:serv/n:cServ/n:cTribNac") != "990101" or value(inf, "n:serv/n:cServ/n:cNBS") != "126060000":
+    if value(inf, "n:serv/n:cServ/n:cTribNac") != "040901" or value(inf, "n:serv/n:cServ/n:cNBS") != "123019900":
         raise ValueError("Códigos do serviço não correspondem aos confirmados.")
     if inf.find("n:subst", NS) is not None:
         raise ValueError("Substituição de NFS-e bloqueada neste utilitário.")

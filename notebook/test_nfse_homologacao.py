@@ -21,7 +21,7 @@ def fixture(cnpj=nfse.CNPJ, expired=False):
     pfx=pkcs12.serialize_key_and_certificates(b"test",key,cert,None,serialization.BestAvailableEncryption(PASSWORD))
     return pfx,cert
 
-def xml(cert, env="2", cnpj=nfse.CNPJ, code="990101", nbs="126060000", extra=""):
+def xml(cert, env="2", cnpj=nfse.CNPJ, code="040901", nbs="123019900", extra=""):
     b64=base64.b64encode(cert.public_bytes(serialization.Encoding.DER)).decode()
     # Intentionally not cryptographically signed. Tests shape only; never transmitted.
     return (f'<DPS xmlns="{nfse.NS["n"]}"><infDPS Id="DPS-TEST"><tpAmb>{env}</tpAmb>'
@@ -52,6 +52,10 @@ class Guards(unittest.TestCase):
         with self.assertRaises(ValueError): nfse.prepare_dps(xml(self.cert,env="1"),self.cert)
     def test_wrong_tax_code(self):
         with self.assertRaises(ValueError): nfse.prepare_dps(xml(self.cert,code="000000"),self.cert)
+    def test_previous_tax_code_blocked(self):
+        with self.assertRaises(ValueError): nfse.prepare_dps(xml(self.cert,code="990101"),self.cert)
+    def test_previous_nbs_blocked(self):
+        with self.assertRaises(ValueError): nfse.prepare_dps(xml(self.cert,nbs="126060000"),self.cert)
     def test_wrong_nbs(self):
         with self.assertRaises(ValueError): nfse.prepare_dps(xml(self.cert,nbs="000000000"),self.cert)
     def test_wrong_emitter(self):
