@@ -12,3 +12,7 @@ notebook/dados/
 notebook/.venv/
 notebook/__pycache__/
 tests/__pycache__/
+
+# Certificado fiscal A1: nunca versionar.
+*.pfx
+*.key
