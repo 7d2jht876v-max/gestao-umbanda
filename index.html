@@ -884,7 +884,7 @@ const weeklyAxeTabIndex=sections.indexOf('📅 Axés da semana');if(weeklyAxeTab
 const gameTabIndex=sections.indexOf('🔮 Jogo de tarô cigano e Búzios');
 if(gameTabIndex>=0)sections.push(...sections.splice(gameTabIndex,1));
 sections.push(...sections.splice(sections.indexOf('🤲 Doações'),1));
-const sectionLabel=s=>s==='🧾 Entradas fiscais'?'🧾 Estoque NF':s==='🏭 Produção própria'?'🏭 Estoque fabricação própria':s==='📝 Anexar texto'?'🔒 Estudo privado':s==='🌿 Axés'?'🌿 Axés guardiões':s==='📅 Axés da semana'?'📅 Axés templo':s==='📎 Anexar foto ou arquivo'?'📖 História do povo cigano':s==='🔮 Jogo de tarô cigano e Búzios'?'🔮 Baralho Cigano e Búzios':s==='📖 Características dos Orixás'?'📖 Características dos filhos de cada orixá':s==='📋 Atendimentos'?'📋 Atendimento / Jogo / Radiestesia':s;
+const sectionLabel=s=>s==='🛒 Venda Matriz'?'🛒 Vendas Lojas':s==='🧾 Entradas fiscais'?'🧾 Estoque NF':s==='🏭 Produção própria'?'🏭 Estoque fabricação própria':s==='📝 Anexar texto'?'🔒 Estudo privado':s==='🌿 Axés'?'🌿 Axés guardiões':s==='📅 Axés da semana'?'📅 Axés templo':s==='📎 Anexar foto ou arquivo'?'📖 História do povo cigano':s==='🔮 Jogo de tarô cigano e Búzios'?'🔮 Baralho Cigano e Búzios':s==='📖 Características dos Orixás'?'📖 Características dos filhos de cada orixá':s==='📋 Atendimentos'?'📋 Atendimento / Jogo / Radiestesia':s;
 const blank=()=>Object.fromEntries([...sections.filter(s=>configs[s]),curaProjectKey].map(s=>[s,[]]));
 let data=blank();try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&typeof d==='object'){for(const s of Object.keys(data))if(Array.isArray(d[s]))data[s]=d[s];if(d._deleted&&typeof d._deleted==='object')data._deleted=d._deleted;}}catch(e){}
 let current=sections[0];
