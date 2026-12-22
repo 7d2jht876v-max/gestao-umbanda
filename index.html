@@ -1756,6 +1756,7 @@ function bindAgendaMonth(card){
  card.querySelector('[data-cal-new]').onclick=e=>open('',e.currentTarget.dataset.calNew);
 }
 function render(){
+window.GESTAO_VENDAS_NF_ABERTO=['🛒 Venda Matriz','🏪 Venda Filial','📦 Inventário inicial','📦 Inventário São Jorge','🧾 Entradas fiscais','🏭 Produção própria','📦 Produtos fiscais','🧪 Matérias-primas','📋 Fórmulas de produção','📋 Trabalhos Templo'].includes(current);
 if(current!=='📋 Prontuário sessão de cura')curaContinueNew=false;
 if(!skipDraftCapture)captureProtectedDraft();skipDraftCapture=false;
 window.GESTAO_UNSAVED_FORM=false;
@@ -1783,7 +1784,7 @@ if(current==='📋 Prontuário consulente radiestesia'){$('view').replaceChildre
 if(current==='📦 Inventário inicial'||current==='📦 Inventário São Jorge'||current==='📋 Trabalhos Templo'){
 const isWork=current==='📋 Trabalhos Templo';
 const tab=current, host=$('view'), readOnly=()=>document.documentElement.hasAttribute('data-gestao-read-only');
-host.innerHTML='<div class="card"><h2>'+(isWork?'Trabalhos Templo':current==='📦 Inventário São Jorge'?'Inventário São Jorge':'Inventário Xangô')+'</h2><p id="inv-product-count" role="status" style="font-weight:bold;color:#75472b;margin:8px 0"></p><p>'+(isWork?'Cadastro de serviços para matriz e filial — sem controle de estoque. Emissão fiscal depende de configuração e homologação.':(current==='📦 Inventário São Jorge'?'Inventário separado do Templo São Jorge, pendente de conferência fiscal. Não está vinculado às vendas ou à emissão de notas.':'Estoque único para matriz e filial — levantamento separado, pendente de conferência fiscal. Não movimenta vendas ou gera notas.'))+'</p><style>#inv-rows .inv-line[hidden]{display:none!important}#inv-rows .inv-line{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.65fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:end;padding:8px 0;border-bottom:1px solid #ddd}#inv-rows .inv-field{display:block;min-width:0;font-size:12px;font-weight:600;color:#75472b}#inv-rows .inv-field input{display:block;box-sizing:border-box;width:100%;min-width:0;padding:8px 4px;font-size:16px;margin:3px 0 0}#inv-rows .inv-delete{box-sizing:border-box;width:44px;min-width:0;min-height:44px;padding:4px;background:#a32929;color:white;font-size:18px}#inv-totals{display:grid;gap:6px;margin-top:16px}#inv-totals div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:8px;border-bottom:1px solid #e4d7cd}#inv-totals strong{white-space:nowrap}@media(max-width:600px){#inv-rows .inv-line{grid-template-columns:minmax(0,.7fr) minmax(0,1fr) minmax(0,1fr) 44px}#inv-rows .inv-field:first-child{grid-column:1/-1}}</style><div style="margin:12px 0"><label for="inv-search" style="font-weight:bold">Pesquisar '+(isWork?'trabalho':'produto')+'</label><input id="inv-search" type="search" placeholder="Digite o nome '+(isWork?'do trabalho':'do produto')+'..." style="box-sizing:border-box;width:100%;min-width:0;font-size:16px;margin:4px 0" autocomplete="off"><small id="inv-search-count" role="status"></small></div><div class="actions"><button type="button" id="inv-add">+ '+(isWork?'Trabalho':'Produto')+'</button> <button type="button" id="inv-save">Salvar '+(isWork?'trabalhos':'inventário')+'</button></div><div id="inv-rows"></div><div id="inv-totals"></div><p id="inv-status" role="status"></p></div>';
+host.innerHTML='<div class="card"><h2>'+(isWork?'Trabalhos Templo':current==='📦 Inventário São Jorge'?'Inventário São Jorge':'Inventário Xangô')+'</h2><p id="inv-product-count" role="status" style="font-weight:bold;color:#75472b;margin:8px 0"></p><p>'+(isWork?'Cadastro de serviços para matriz e filial — sem controle de estoque. Emissão fiscal depende de configuração e homologação.':(current==='📦 Inventário São Jorge'?'Inventário separado do Templo São Jorge, pendente de conferência fiscal. Não está vinculado às vendas ou à emissão de notas.':'Estoque exclusivo do Templo Xangô, separado do Inventário São Jorge. Levantamento pendente de conferência; não movimenta vendas nem gera notas.'))+'</p><style>#inv-rows .inv-line[hidden]{display:none!important}#inv-rows .inv-line{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.65fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:end;padding:8px 0;border-bottom:1px solid #ddd}#inv-rows .inv-field{display:block;min-width:0;font-size:12px;font-weight:600;color:#75472b}#inv-rows .inv-field input{display:block;box-sizing:border-box;width:100%;min-width:0;padding:8px 4px;font-size:16px;margin:3px 0 0}#inv-rows .inv-delete{box-sizing:border-box;width:44px;min-width:0;min-height:44px;padding:4px;background:#a32929;color:white;font-size:18px}#inv-totals{display:grid;gap:6px;margin-top:16px}#inv-totals div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:8px;border-bottom:1px solid #e4d7cd}#inv-totals strong{white-space:nowrap}@media(max-width:600px){#inv-rows .inv-line{grid-template-columns:minmax(0,.7fr) minmax(0,1fr) minmax(0,1fr) 44px}#inv-rows .inv-field:first-child{grid-column:1/-1}}</style><div style="margin:12px 0"><label for="inv-search" style="font-weight:bold">Pesquisar '+(isWork?'trabalho':'produto')+'</label><input id="inv-search" type="search" placeholder="Digite o nome '+(isWork?'do trabalho':'do produto')+'..." style="box-sizing:border-box;width:100%;min-width:0;font-size:16px;margin:4px 0" autocomplete="off"><small id="inv-search-count" role="status"></small></div><div class="actions"><button type="button" id="inv-add">+ '+(isWork?'Trabalho':'Produto')+'</button> <button type="button" id="inv-save">Salvar '+(isWork?'trabalhos':'inventário')+'</button></div><div id="inv-rows"></div><div id="inv-totals"></div><p id="inv-status" role="status"></p></div>';
 const rows=$('inv-rows'), status=$('inv-status'), add=$('inv-add'), btn=$('inv-save');let busy=false;
  if(tab==='📦 Inventário inicial'){
   rows.classList.add('inv-xango');
@@ -4557,7 +4558,7 @@ function syncCanonical(value){
  if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+syncCanonical(value[k])).join(',')+'}';
  return JSON.stringify(value);
 }
-function mergeDeviceData(remote,local,base){
+function mergeDeviceData(remote,local,base,inventoryResolution=null){
  const result={...remote};let conflicts=0;
  const deleted={};for(const source of [remote._deleted||{},local._deleted||{}])for(const [tab,ids] of Object.entries(source))deleted[tab]={...(deleted[tab]||{}),...ids};
  if(Object.keys(deleted).length)result._deleted=deleted;
@@ -4578,6 +4579,17 @@ function mergeDeviceData(remote,local,base){
     if(prior&&same(rows[index],prior)){rows[index]=item;continue;}
     const clean=r=>Object.fromEntries(Object.entries(r).filter(([k])=>!['id','_syncConflict'].includes(k)));
     if(rows.some(r=>r&&same(clean(r),clean(item))))continue;
+    if(['📦 Inventário inicial','📦 Inventário São Jorge'].includes(key)){
+     const cloud=rows[index];
+     if(prior){
+      const fields=new Set([...Object.keys(prior),...Object.keys(cloud),...Object.keys(item)]);
+      const combined={...cloud};let overlap=false;
+      for(const f of fields){if(f==='updatedAt')continue;const l=item[f],r=cloud[f],p=prior[f];if(same(l,p)||same(l,r))continue;if(same(r,p)){if(l===undefined)delete combined[f];else combined[f]=l;}else{overlap=true;break;}}
+      if(!overlap){combined.updatedAt=new Date(Math.max(Date.parse(item.updatedAt)||0,Date.parse(cloud.updatedAt)||0,Date.parse(prior.updatedAt)||0)).toISOString();rows[index]=combined;continue;}
+     }
+     if(inventoryResolution){if(!Object.hasOwn(inventoryResolution,key))inventoryResolution[key]=confirm('Existem versões diferentes em '+(key==='📦 Inventário inicial'?'Inventário Xangô':'Inventário São Jorge')+'. Usar os valores deste aparelho nos produtos divergentes? Produtos exclusivos de cada lado serão mantidos e as duas versões serão preservadas em backup local.');if(inventoryResolution[key]){rows[index]=item;conflicts++;continue;}}
+     throw Error('Divergência no '+(key==='📦 Inventário inicial'?'Inventário Xangô':'Inventário São Jorge')+'. Toque em Sincronizar com a nuvem e confirme qual versão deste aparelho deve prevalecer nos produtos divergentes.');
+    }
     throw Error('Edição simultânea em '+key+'. A nuvem conservou o registro. Confira as duas edições antes de tentar novamente.');
    }
    result[key]=rows;
@@ -4744,7 +4756,7 @@ async function synchronizeDevices(push=false,manual=false){
    const stored=localStorage.getItem(localKey+suffix);if(stored)try{aux[suffix]=JSON.parse(stored)}catch{}
   }
   if(Object.keys(aux).length)local._sync_financial_status=aux;
-  const merged=desktopAdmin?{data:remote,conflicts:0}:mergeDeviceData(remote,local,base);
+  const merged=desktopAdmin?{data:remote,conflicts:0}:mergeDeviceData(remote,local,base,manual&&push?{}:null);
   if(push&&syncCanonical(merged.data)!==syncCanonical(remote)){
    msg('Atualizando dados na nuvem Supabase…');
    localStorage.setItem(localKey+'-before-device-sync',JSON.stringify({records:local,remote,createdAt:new Date().toISOString()}));
@@ -4810,11 +4822,11 @@ async function synchronizeDevices(push=false,manual=false){
    if(window.GESTAO_RADIO_SYNC)try{await bounded(window.GESTAO_RADIO_SYNC(),'A sincronização da radiestesia',15000);}catch{radioPending=true;}
    const radio=document.getElementById('rf-cloud-status')?.textContent||'';
    const axeFeedback=document.getElementById('save-feedback');if(axeFeedback&&['🌿 Axés','🌿 Axés orixás','📅 Axés da semana'].includes(document.getElementById('entry')?.dataset.draftSection)&&!window.GESTAO_UNSAVED_FORM)axeFeedback.textContent=localStorage.getItem(localKey+'-auto-sync-pending')?'Outra alteração aguarda envio.':'✓ Salvo na nuvem.';
-   msg((localStorage.getItem(localKey+'-auto-sync-pending')?'Outra alteração aguarda envio.':'Salvo na nuvem.')+(merged.conflicts?' Edições diferentes foram preservadas em cópias.':'')+((radioPending||(radio&&!radio.startsWith('Sincronizado com')))?' Confira também o estado da sincronização na Radiestesia.':''));
+   msg((localStorage.getItem(localKey+'-auto-sync-pending')?'Outra alteração aguarda envio.':'Salvo na nuvem.')+(merged.conflicts?' Divergências resolvidas; versões anteriores preservadas no backup local.':'')+((radioPending||(radio&&!radio.startsWith('Sincronizado com')))?' Confira também o estado da sincronização na Radiestesia.':''));
   }
  }catch(error){
- localStorage.setItem(localKey+'-sync-retry-after',String(Date.now()+(error.code==='40001'?5000:300000)));
- if(push||manual)msg('Sincronização pendente: '+errorText(error)+'. Dados e partes enviadas preservados. Nova tentativa automática em 5 minutos; o botão Sincronizar permite tentar antes.');
+ localStorage.setItem(localKey+'-sync-retry-after',String(Date.now()+(error.code==='40001'?5000:window.GESTAO_VENDAS_NF_ABERTO?15000:300000)));
+ if(push||manual)msg('Sincronização pendente: '+errorText(error)+'. Dados e partes enviadas preservados. Nova tentativa automática; o botão Sincronizar permite tentar antes.');
 }
  finally{deviceSyncBusy=false;if(button)button.disabled=false;void resumeMediumPublication();}
 }
@@ -4825,10 +4837,10 @@ let autoSyncTimer;
 // a cada 15 segundos quando não há alterações pendentes.
 let lastBackgroundCloudRead=Date.now();
 function resumeDeviceSync(){
- if(desktopAdmin){if(!document.hidden&&!deviceSyncBusy&&Date.now()-lastBackgroundCloudRead>=60000){lastBackgroundCloudRead=Date.now();void synchronizeDevices(false);}return;}
+ if(desktopAdmin){if(!document.hidden&&!deviceSyncBusy&&Date.now()-lastBackgroundCloudRead>=(window.GESTAO_VENDAS_NF_ABERTO?10000:60000)){lastBackgroundCloudRead=Date.now();void synchronizeDevices(false);}return;}
  if(document.hidden||deviceSyncBusy||mediumPublishBusy||window.GESTAO_UNSAVED_FORM||document.activeElement?.matches('#inv-search, #inv-rows input, #inv-rows select'))return;
  if(!localStorage.getItem(localKey+'-auto-sync-pending')){
-  if(window.GESTAO_CLOUD_ONLY&&Date.now()-lastBackgroundCloudRead>=300000){
+  if((window.GESTAO_CLOUD_ONLY||window.GESTAO_VENDAS_NF_ABERTO)&&Date.now()-lastBackgroundCloudRead>=(window.GESTAO_VENDAS_NF_ABERTO?10000:300000)){
    lastBackgroundCloudRead=Date.now();
    void synchronizeDevices(false);
   }
@@ -4836,7 +4848,8 @@ function resumeDeviceSync(){
  }
  void synchronizeDevices(true);
 }
-setInterval(resumeDeviceSync,60000);
+setInterval(()=>{if(window.GESTAO_VENDAS_NF_ABERTO||Date.now()-lastBackgroundCloudRead>=60000||localStorage.getItem(localKey+'-auto-sync-pending'))resumeDeviceSync();},10000);
+window.addEventListener('focus',()=>{if(window.GESTAO_VENDAS_NF_ABERTO)resumeDeviceSync();});
 setInterval(()=>void resumeMediumPublication(),30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void resumeMediumPublication();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeDeviceSync();});
