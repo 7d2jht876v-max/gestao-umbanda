@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#70452d"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão Umbanda"><title>Gestão Umbanda — atualização 217.33</title><link rel="manifest" href="./manifest.webmanifest?v=217.33"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=217"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=217"><style>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#70452d"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão Umbanda"><title>Gestão Umbanda — atualização 217.34</title><link rel="manifest" href="./manifest.webmanifest?v=217.34"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=217"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=217"><style>
 :root{font-family:system-ui,-apple-system,sans-serif;color:#183a34;background:#f4f7f5}*{box-sizing:border-box}body{margin:0}header{background:#164b43;color:white;padding:24px 18px}h1{margin:0;font-size:26px}header p{margin:6px 0 0;opacity:.9}main{max-width:720px;margin:auto;padding:18px}.notice{background:#fff3d7;border:1px solid #e6c575;padding:13px;border-radius:12px;font-size:14px}nav{display:flex;gap:8px;overflow:auto;padding:16px 0}button{border:0;border-radius:10px;padding:12px 15px;background:#16685b;color:white;font-weight:650;cursor:pointer}nav button{white-space:nowrap;background:#e0ebe7;color:#164b43}nav button.active{background:#16685b;color:white}section{background:white;border-radius:14px;padding:18px;box-shadow:0 2px 12px #1232}h2{margin-top:0}label{display:block;font-weight:600;margin:14px 0 5px}input,select{width:100%;padding:12px;border:1px solid #bbc9c4;border-radius:9px;font:inherit}.item{padding:13px 0;border-bottom:1px solid #e2e9e6;overflow-wrap:anywhere}.item small{display:block;color:#61736d;margin-top:4px}.muted{color:#647770}.danger{background:#9e3c3c;margin-top:15px}footer{font-size:12px;text-align:center;color:#667b73;padding:24px}
 @media(max-width:600px){main{padding:12px}section{padding:12px}nav{position:sticky;top:0;background:#f4f7f5;z-index:3}table,thead,tbody,tr,td{display:block}thead{display:none}tr{border:1px solid #dce8e3;border-radius:12px;padding:12px;margin:12px 0}td{padding:6px 0;overflow-wrap:anywhere}td::before{content:attr(data-label);display:block;font-weight:700;color:#43665c;font-size:12px}textarea{width:100%;min-height:90px;border:1px solid #bbc9c4;border-radius:9px;font:inherit;padding:10px}} .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}.tile{background:#edf5f1;padding:12px;border-radius:12px}.stat{font-size:24px;font-weight:700}.card{margin-bottom:14px}table{width:100%;border-collapse:collapse}td,th{padding:8px;text-align:left;border-bottom:1px solid #e4eae7}textarea{font:inherit}
 /* Visual responsivo: iPhone e computador */
@@ -1254,9 +1254,34 @@ try{
 });
 window.GESTAO_UNSAVED_FORM=false;
 $('view').addEventListener('input',e=>{if(e.target.closest('#entry'))window.GESTAO_UNSAVED_FORM=true;captureProtectedDraft();});
+// Preserve the focused inventory input when the iPhone keyboard changes the visual viewport.
+// Never re-focus, scroll to another product or rebuild the list while the user is typing.
+function inventoryEditing(){return document.activeElement?.matches('#inv-search, #inv-rows input, #inv-rows select');}
+let inventoryViewportFrame=0, inventoryKeyboardTimer=0;
+function keepInventoryFieldVisible(){
+ if(!inventoryEditing()||!window.matchMedia('(max-width: 900px) and (pointer: coarse)').matches)return;
+ const field=document.activeElement, viewport=window.visualViewport;
+ if(!viewport)return;
+ const rect=field.getBoundingClientRect(), nav=$('nav').getBoundingClientRect();
+ const top=Math.max(viewport.offsetTop,nav.bottom>viewport.offsetTop&&nav.top<viewport.offsetTop+viewport.height?nav.bottom:viewport.offsetTop)+12;
+ const bottom=viewport.offsetTop+viewport.height-18;
+ if(bottom-top<rect.height)return;
+ // Leave the current scroll position alone if the field is already visible.
+ const delta=rect.bottom>bottom?rect.bottom-bottom:rect.top<top?rect.top-top:0;
+ if(Math.abs(delta)>1)window.scrollBy({top:delta,left:0,behavior:'instant'});
+}
+function queueInventoryViewport(){
+ cancelAnimationFrame(inventoryViewportFrame);
+ inventoryViewportFrame=requestAnimationFrame(keepInventoryFieldVisible);
+}
+$('view').addEventListener('focusin',()=>{if(!inventoryEditing())return;queueInventoryViewport();clearTimeout(inventoryKeyboardTimer);inventoryKeyboardTimer=setTimeout(queueInventoryViewport,350);});
+$('view').addEventListener('input',()=>{if(inventoryEditing())queueInventoryViewport();});
+window.visualViewport?.addEventListener('resize',queueInventoryViewport);
+window.addEventListener('resize',queueInventoryViewport);
+
 window.addEventListener('gestao-aplicar-sincronizacao',event=>{
 const detail=event.detail;if(!detail?.records)return;
-if(window.GESTAO_UNSAVED_FORM){detail.result={ok:false,error:'Salve o formulário antes de sincronizar.'};return;}
+if(window.GESTAO_UNSAVED_FORM||inventoryEditing()){detail.result={ok:false,error:'Conclua a edição do inventário ou salve o formulário antes de sincronizar.'};return;}
 try{
  const next=detail.records;
  for(const [suffix,value] of Object.entries(next._sync_financial_status||{}))if(['_sessoes_exu_status_v1','_sessoes_cigana_status_v1','_financeiro_extra_status_v1','_camarinha_pagamentos_v1'].includes(suffix))localStorage.setItem(KEY+suffix,JSON.stringify(value));
@@ -3115,7 +3140,7 @@ render();
 
 })();
 
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="./supabase-config.js?v=217.33"></script><script>
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="./supabase-config.js?v=217.34"></script><script>
 /* Gestão Umbanda: login e sincronização explícita; exige executar supabase-setup.sql.
    Dados locais existentes nunca são enviados automaticamente. */
 (async()=>{
@@ -4534,7 +4559,7 @@ const field=document.createElement('textarea');field.id='medium-install-link';fi
 const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar link';copy.style.marginRight='12px';
 const link=document.createElement('a');link.textContent='Abrir link de instalação';link.className='drive-link';link.style.setProperty('color','#ffdf00','important');
 const feedback=document.createElement('p');feedback.setAttribute('role','status');
-function generateInstallLink(){const url=new URL(location.pathname,location.origin);url.searchParams.set('v','217.33');url.searchParams.set('acesso','medium');field.value=url.href;link.href=url.href;feedback.textContent='Link pronto para copiar e enviar aos médiuns.';}
+function generateInstallLink(){const url=new URL(location.pathname,location.origin);url.searchParams.set('v','217.34');url.searchParams.set('acesso','medium');field.value=url.href;link.href=url.href;feedback.textContent='Link pronto para copiar e enviar aos médiuns.';}
 generate.onclick=generateInstallLink;
 copy.onclick=async()=>{try{if(!navigator.clipboard?.writeText)throw Error('Cópia manual');await navigator.clipboard.writeText(field.value);feedback.textContent='Link copiado!';}catch{field.focus();field.select();field.setSelectionRange(0,field.value.length);feedback.textContent='Link selecionado. Toque e segure no campo e escolha Copiar.';}};
 share.append(heading,generate,label,field,copy,link,feedback);controls.append(share);generateInstallLink();
@@ -4668,7 +4693,7 @@ async function synchronizeDevices(push=false,manual=false){
  else if(localStorage.getItem(localKey+'-auto-sync-pending'))push=true;
  if(manual)safeSyncRemoveItem(localKey+'-sync-retry-after');
  if(Date.now()<Number(localStorage.getItem(localKey+'-sync-retry-after')||0))return;
- if(role!=='admin'||deviceSyncBusy||mediumPublishBusy||(!push&&window.GESTAO_UNSAVED_FORM))return;
+ if(role!=='admin'||deviceSyncBusy||mediumPublishBusy||document.activeElement?.matches('#inv-search, #inv-rows input, #inv-rows select')||(!push&&window.GESTAO_UNSAVED_FORM))return;
  deviceSyncBusy=true;const pendingAtStart=localStorage.getItem(localKey+'-auto-sync-pending');const button=root.querySelector('#cloud-device-sync');
  if(button)button.disabled=true;
  const controller=new AbortController();
@@ -4817,7 +4842,7 @@ let autoSyncTimer;
 let lastBackgroundCloudRead=Date.now();
 function resumeDeviceSync(){
  if(desktopAdmin){if(!document.hidden&&!deviceSyncBusy&&Date.now()-lastBackgroundCloudRead>=60000){lastBackgroundCloudRead=Date.now();void synchronizeDevices(false);}return;}
- if(document.hidden||deviceSyncBusy||mediumPublishBusy||window.GESTAO_UNSAVED_FORM)return;
+ if(document.hidden||deviceSyncBusy||mediumPublishBusy||window.GESTAO_UNSAVED_FORM||document.activeElement?.matches('#inv-search, #inv-rows input, #inv-rows select'))return;
  if(!localStorage.getItem(localKey+'-auto-sync-pending')){
   if(window.GESTAO_CLOUD_ONLY&&Date.now()-lastBackgroundCloudRead>=300000){
    lastBackgroundCloudRead=Date.now();
