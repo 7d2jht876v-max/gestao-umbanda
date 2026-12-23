@@ -1723,6 +1723,9 @@ const refreshInventory=document.createElement('button');refreshInventory.type='b
   rows.classList.add('inv-xango');
   $('inv-search').parentElement.before($('inv-totals'));
  }
+ if(tab==='📦 Inventário São Jorge'){
+  $('inv-search').parentElement.before($('inv-totals'), status);
+ }
 function suggestedInventoryNcm(name){
  const n=String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' ');
  if(/^agua mineral(?: natural)?(?: (?:com gas|sem gas))?$/.test(n))return ['22011000','Confirmar que é água mineral, sem açúcar nem aromatização.'];
