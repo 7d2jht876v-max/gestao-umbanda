@@ -997,7 +997,7 @@ let pointAccessBusy=false;
 
 // Exportação individual de pontos riscados em A4, sem alterar os cadastros.
 function pointPdfActions(row){
- return current===orixaPointTab?'<button type="button" data-point-pdf="print" data-point-id="'+esc(row.id)+'">🖨️ Imprimir PDF</button><button type="button" data-point-pdf="save" data-point-id="'+esc(row.id)+'">💾 Salvar PDF</button>':'';
+ return current===orixaPointTab?'<button type="button" data-point-pdf="print" data-point-id="'+esc(row.id)+'">🖨️ Imprimir rápido</button><button type="button" data-point-pdf="save" data-point-id="'+esc(row.id)+'">💾 Salvar PDF</button>':'';
 }
 async function pointA4Pages(row){
  const W=1240,H=1754,M=82,B=H-105,pages=[];
@@ -1075,10 +1075,54 @@ function pointA4Pdf(images){
  put('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
  return new Blob(chunks,{type:'application/pdf'});
 }
+
+// A impressão rápida usa texto nativo e uma imagem leve em tons de cinza.
+// O PDF para guardar permanece no gerador de alta qualidade.
+async function pointDraftImage(source){
+ if(String(source).startsWith('gestao-storage:')){
+  if(typeof window.GESTAO_STORAGE_OPEN!=='function')throw Error('Imagem privada indisponível. Atualize e tente novamente.');
+  source=await window.GESTAO_STORAGE_OPEN(source);
+ }
+ const img=new Image();
+ if(/^https?:/i.test(String(source)))img.crossOrigin='anonymous';
+ await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('Não foi possível carregar a imagem do ponto.'));img.src=source;});
+ const ratio=Math.min(1,620/Math.max(img.naturalWidth,img.naturalHeight));
+ const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+ const frame=ctx.getImageData(0,0,canvas.width,canvas.height),pixels=frame.data;
+ for(let i=0;i<pixels.length;i+=4){const gray=Math.round(pixels[i]*0.299+pixels[i+1]*0.587+pixels[i+2]*0.114);pixels[i]=pixels[i+1]=pixels[i+2]=gray;}
+ ctx.putImageData(frame,0,0);return canvas.toDataURL('image/jpeg',0.78);
+}
+async function printPointDraft(row,button){
+ const preview=window.open('','_blank');
+ if(!preview){alert('Permita abrir uma nova janela para imprimir.');return;}
+ const original=button.textContent;button.disabled=true;button.textContent='Preparando…';
+ try{
+  const doc=preview.document;doc.open();doc.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ponto riscado – impressão rápida A4</title><style>*{box-sizing:border-box}body{margin:0;font:11pt/1.4 Arial,sans-serif;color:#000;background:#fff}.draft-tools{padding:12px;background:#f2f2f2;display:flex;flex-wrap:wrap;gap:10px;align-items:center}.draft-tools button{font:inherit;padding:12px;border:1px solid #444;border-radius:6px;background:#fff;color:#000}.draft-doc{max-width:186mm;margin:0 auto;padding:12mm 6mm;overflow-wrap:anywhere}.draft-doc h1{font-size:15pt;margin:0 0 3mm;border-bottom:1px solid #000;padding-bottom:2mm}.draft-doc p{margin:0 0 2mm;white-space:pre-wrap}.draft-doc h2{font-size:12pt;margin:4mm 0 1.5mm;break-after:avoid;page-break-after:avoid}.draft-doc img{display:block;max-width:100%;max-height:92mm;width:auto;height:auto;object-fit:contain;margin:4mm auto;break-inside:avoid;page-break-inside:avoid}.draft-meaning{orphans:3;widows:3}@page{size:A4 portrait;margin:12mm}@media print{.draft-tools{display:none!important}.draft-doc{max-width:none;padding:0;margin:0}html,body{background:white!important;color:#000!important}}</style></head><body><div class="draft-tools" role="status">Preparando impressão rápida…</div><main class="draft-doc"></main></body></html>');doc.close();
+  const main=doc.querySelector('.draft-doc'),tools=doc.querySelector('.draft-tools');
+  const append=(tag,value)=>{const el=doc.createElement(tag);el.textContent=value;main.append(el);return el;};
+  append('h1','Templo Xangô · Pontos riscados orixás');
+  append('p','Médium: '+(row.medium||'Não informado'));append('p','Orixá: '+(row.orixa||'Não informado'));
+  if(row.imagem){
+   const src=await pointDraftImage(row.imagem);
+   if(preview.closed)return;
+   const image=doc.createElement('img');image.alt='Imagem do ponto riscado';
+   await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('Não foi possível preparar a imagem.'));image.src=src;main.append(image);});
+  }
+  append('h2','Significado do ponto');
+  append('p',row.significado||'Não informado').className='draft-meaning';
+  tools.textContent='A4 · Preto e branco · Selecione Rascunho nas preferências da impressora.';
+  const print=doc.createElement('button');print.type='button';print.textContent='Imprimir rápido';print.onclick=()=>preview.print();tools.prepend(print);
+  if(!preview.closed){preview.focus();preview.print();}
+ }catch(error){if(!preview.closed)preview.close();alert('Não foi possível preparar a impressão: '+(error.message||'Tente novamente.'));}
+ finally{button.disabled=false;button.textContent=original;}
+}
+
 async function handlePointPdf(button){
  if(current!==orixaPointTab||button.disabled)return;
  const row=(data[orixaPointTab]||[]).find(r=>String(r.id)===button.dataset.pointId);if(!row)return;
- const printing=button.dataset.pointPdf==='print';
+ if(button.dataset.pointPdf==='print')return printPointDraft(row,button);
+ const printing=false;
  const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const preview=printing||ios?window.open('','_blank'):null;
  if((printing||ios)&&!preview){alert('Permita abrir uma nova janela para gerar o PDF.');return;}
