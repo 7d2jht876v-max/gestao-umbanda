@@ -997,9 +997,10 @@ let pointAccessBusy=false;
 
 // Exportação individual de pontos riscados em A4, sem alterar os cadastros.
 const templeAxeExportTab='📅 Axés da semana';
-const pointExportEnabled=tab=>tab===orixaPointTab||tab===templeAxeExportTab;
+const orixaAxeExportTab='🌿 Axés orixás';
+const pointExportEnabled=tab=>tab===orixaPointTab||tab===templeAxeExportTab||tab===orixaAxeExportTab;
 function pointExportContent(row,tab){
- if(tab===templeAxeExportTab)return {heading:'Templo Xangô · Axés templo',kind:'Axé',file:'axe-templo',name:row.titulo,leading:[['Médium',row.medium],['Nome do axé',row.titulo]],details:[['1 - Papel cor',row.papelCor],['2 - Bebida',row.bebida],['3 - Material',row.materiais],['Como preparar',row.comoPreparar]]};
+ if(tab===templeAxeExportTab||tab===orixaAxeExportTab)return {heading:tab===templeAxeExportTab?'Templo Xangô · Axés templo':'Templo Xangô · Axés orixás',kind:'Axé',file:tab===templeAxeExportTab?'axe-templo':'axe-orixas',name:row.titulo,leading:[['Médium',row.medium],['Nome do axé',row.titulo]],details:[['1 - Papel cor',row.papelCor],['2 - Bebida',row.bebida],['3 - Material',row.materiais],['Como preparar',row.comoPreparar]]};
  return {heading:'Templo Xangô · Pontos riscados orixás',kind:'Ponto riscado',file:'ponto-riscado',name:row.orixa,leading:[['Médium',row.medium],['Orixá',row.orixa]],details:[['Significado do ponto',row.significado]]};
 }
 function pointPdfActions(row){
