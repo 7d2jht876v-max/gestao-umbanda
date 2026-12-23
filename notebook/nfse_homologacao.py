@@ -151,6 +151,51 @@ def send_test(payload, context):
         conn.close()
 
 
+
+def municipal_paths(competencia):
+    """Consulta somente leitura, para Passo Fundo e o serviço configurado."""
+    if not isinstance(competencia, str) or len(competencia) != 10:
+        raise ValueError("Informe a competência como AAAA-MM-DD.")
+    try:
+        day = dt.date.fromisoformat(competencia)
+    except ValueError:
+        raise ValueError("Competência inválida; use AAAA-MM-DD.") from None
+    if competencia != day.isoformat():
+        raise ValueError("Informe a competência como AAAA-MM-DD.")
+    base = "/parametrizacao/4314100"
+    stamp = day.isoformat() + "T00:00:00"
+    return {
+        "convenio": base + "/convenio",
+        "servicos": base + "/" + stamp + "/servicos",
+        "aliquota": base + "/040901/" + stamp + "/aliquota",
+        "regimes_especiais": base + "/040901/" + stamp + "/regimes_especiais",
+    }
+
+
+def consult_municipal(competencia, context):
+    """GET no ADN de homologação, sem criar DPS, redirecionar ou alterar parâmetros."""
+    results = {}
+    for name, path in municipal_paths(competencia).items():
+        conn = http.client.HTTPSConnection("adn.producaorestrita.nfse.gov.br", context=context, timeout=30)
+        try:
+            conn.request("GET", path, headers={"Accept": "application/json"})
+            reply = conn.getresponse()
+            body = reply.read(LIMIT + 1)
+            if len(body) > LIMIT:
+                raise ValueError("Resposta municipal acima do limite.")
+            if reply.status == 200:
+                try:
+                    payload = json.loads(body)
+                except (UnicodeError, json.JSONDecodeError):
+                    payload = None
+                results[name] = {"http": reply.status, "dados": payload}
+            else:
+                results[name] = {"http": reply.status, "dados": None}
+        finally:
+            conn.close()
+    return results
+
+
 def read_limited(path):
     with Path(path).open("rb") as stream:
         data = stream.read(LIMIT + 1)
@@ -164,7 +209,15 @@ def main():
     parser.add_argument("a1", type=Path, help="A1 local (.pfx/.p12)")
     parser.add_argument("--dps", type=Path, help="DPS fictícia já assinada, ambiente 2")
     parser.add_argument("--transmitir-teste", action="store_true", help="Enviar APENAS ao ambiente de homologação")
+    parser.add_argument("--consultar-parametros", metavar="AAAA-MM-DD", help="Consultar parâmetros de Passo Fundo no ADN de TESTES (somente leitura)")
     args = parser.parse_args()
+    if args.consultar_parametros and (args.dps or args.transmitir_teste):
+        parser.error("A consulta municipal deve ser executada separadamente do envio de DPS.")
+    if args.consultar_parametros:
+        try:
+            municipal_paths(args.consultar_parametros)
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.transmitir_teste and not args.dps:
         parser.error("--transmitir-teste exige --dps")
     if not os.isatty(0):
@@ -175,6 +228,14 @@ def main():
         del password
         print("Pré-validação local OK. CNPJ matriz correspondente. Vencimento:", cert.not_valid_after_utc.date().isoformat())
         print("Cadeia ICP-Brasil e revogação ainda precisam da validação pelo serviço oficial.")
+        if args.consultar_parametros:
+            results = consult_municipal(args.consultar_parametros, tls_context(key, cert, chain))
+            print(json.dumps(results, indent=2, ensure_ascii=False))
+            complete = all(r["http"] == 200 and isinstance(r["dados"], (dict, list)) for r in results.values())
+            print("Consulta somente de homologação; conferir os parâmetros com a contabilidade. Nenhuma DPS transmitida.")
+            if not complete:
+                print("Consulta incompleta. Não use os resultados como confirmação fiscal.")
+            return 0 if complete else 1
         if args.dps:
             payload = prepare_dps(read_limited(args.dps), cert)
             print("Conferência básica de DPS de teste OK. Não substitui XSD/XMLDSig.")

@@ -5,6 +5,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID
 import nfse_homologacao as nfse
+from unittest.mock import patch, MagicMock
 
 NOW = dt.datetime.now(dt.timezone.utc)
 PASSWORD = b"test-only"
@@ -38,6 +39,39 @@ class Guards(unittest.TestCase):
         key,cert,chain=nfse.check_a1(self.pfx,PASSWORD,NOW)
         self.assertEqual(nfse.cert_cnpj(cert),nfse.CNPJ)
         self.assertTrue(nfse.tls_context(key,cert,chain).check_hostname)
+    def test_municipal_paths(self):
+        paths = nfse.municipal_paths("2026-12-23")
+        self.assertEqual(paths["convenio"], "/parametrizacao/4314100/convenio")
+        self.assertEqual(paths["servicos"], "/parametrizacao/4314100/2026-12-23T00:00:00/servicos")
+        self.assertIn("/040901/", paths["aliquota"])
+        for invalid in ("20261223", "2026-02-30", "../prod", "2026-12-23/123"):
+            with self.assertRaises(ValueError):
+                nfse.municipal_paths(invalid)
+
+    @patch("nfse_homologacao.http.client.HTTPSConnection")
+    def test_municipal_read_only(self, connection):
+        client = connection.return_value
+        reply = client.getresponse.return_value
+        reply.status = 200
+        reply.read.return_value = b'{"teste": true}'
+        results = nfse.consult_municipal("2026-12-23", MagicMock())
+        self.assertEqual(len(results), 4)
+        self.assertTrue(all(v["dados"] == {"teste": True} for v in results.values()))
+        self.assertEqual(client.request.call_count, 4)
+        for call in client.request.call_args_list:
+            self.assertEqual(call.args[0], "GET")
+        for call in connection.call_args_list:
+            self.assertEqual(call.args[0], "adn.producaorestrita.nfse.gov.br")
+        self.assertEqual(client.close.call_count, 4)
+
+    @patch("nfse_homologacao.http.client.HTTPSConnection")
+    def test_municipal_http_failure(self, connection):
+        reply = connection.return_value.getresponse.return_value
+        reply.status = 404
+        reply.read.return_value = b'{}'
+        results = nfse.consult_municipal("2026-12-23", MagicMock())
+        self.assertTrue(all(v == {"http": 404, "dados": None} for v in results.values()))
+
     def test_wrong_password(self):
         with self.assertRaises(ValueError): nfse.check_a1(self.pfx,b"wrong",NOW)
     def test_wrong_company(self):
