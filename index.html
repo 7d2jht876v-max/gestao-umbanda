@@ -1099,6 +1099,19 @@ async function pointDraftImage(source){
  for(let i=0;i<pixels.length;i+=4){const gray=Math.round(pixels[i]*0.299+pixels[i+1]*0.587+pixels[i+2]*0.114);pixels[i]=pixels[i+1]=pixels[i+2]=gray;}
  ctx.putImageData(frame,0,0);return canvas.toDataURL('image/jpeg',0.78);
 }
+function addPointPreviewClose(preview,tools){
+ const returnUrl=window.location.href;
+ const close=preview.document.createElement('button');
+ close.type='button';close.textContent='← Voltar / Fechar';
+ close.style.marginLeft='auto';
+ close.onclick=()=>{
+  try{preview.close();}catch{}
+  if(preview.closed){try{window.focus();}catch{}return;}
+  try{preview.location.replace(returnUrl);}catch{}
+ };
+ tools.append(close);
+ return close;
+}
 async function printPointDraft(row,button,tab=orixaPointTab){
  const content=pointExportContent(row,tab);
  const preview=window.open('','_blank');
@@ -1118,8 +1131,10 @@ async function printPointDraft(row,button,tab=orixaPointTab){
    await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('Não foi possível preparar a imagem.'));image.src=src;main.append(image);});
   }
   for(const [label,value] of content.details){append('h2',label);append('p',value||'Não informado').className='draft-meaning';}
-  tools.textContent='A4 · Preto e branco · Selecione Rascunho nas preferências da impressora.';
-  const print=doc.createElement('button');print.type='button';print.textContent='Imprimir rápido';print.onclick=()=>preview.print();tools.prepend(print);
+  tools.textContent='';
+  const print=doc.createElement('button');print.type='button';print.textContent='Imprimir rápido';print.onclick=()=>preview.print();tools.append(print);
+  addPointPreviewClose(preview,tools);
+  const hint=doc.createElement('div');hint.style.flexBasis='100%';hint.textContent='A4 · Preto e branco · Selecione Rascunho nas preferências da impressora.';tools.append(hint);
   if(!preview.closed){preview.focus();preview.print();}
  }catch(error){if(!preview.closed)preview.close();alert('Não foi possível preparar a impressão: '+(error.message||'Tente novamente.'));}
  finally{button.disabled=false;button.textContent=original;}
@@ -1154,6 +1169,7 @@ async function handlePointPdf(button){
      share.onclick=()=>navigator.share({files:[file],title:content.kind}).catch(()=>{});tools.append(share);
     }
    }
+   addPointPreviewClose(preview,tools);
    await Promise.all(images.map(src=>new Promise((resolve,reject)=>{const img=doc.createElement('img');img.className='point-page';img.alt='Página: '+content.kind;img.onload=resolve;img.onerror=reject;img.src=src;doc.body.append(img);})));
    if(printing&&!preview.closed){preview.focus();preview.print();}
   }else{
