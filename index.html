@@ -1082,6 +1082,80 @@ function pointA4Pdf(images){
  return new Blob(chunks,{type:'application/pdf'});
 }
 
+
+// Código de ética: exporta o texto completo em folhas A4 sem salvar ou alterar cadastros.
+function ethicsA4Pages(text){
+ const W=1240,H=1754,M=88,B=H-105,step=35,pages=[];
+ let ctx,y;
+ function page(){
+  const c=document.createElement('canvas');c.width=W;c.height=H;ctx=c.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#000';ctx.textBaseline='top';
+  ctx.font='bold 34px Arial, sans-serif';ctx.fillText('Código de ética do templo',M,M);
+  ctx.fillRect(M,M+49,W-2*M,2);y=M+76;ctx.font='26px Arial, sans-serif';pages.push(c);
+ }
+ function line(t){if(y+step>B)page();ctx.fillText(t,M,y);y+=step;}
+ const width=W-2*M;
+ page();
+ for(const raw of String(text).replace(/\r\n?/g,'\n').split('\n')){
+  const paragraph=raw.replace(/\t/g,'    ');
+  let pending='';
+  for(const token of paragraph.match(/\S+|\s+/g)||[]){
+   if(ctx.measureText(pending+token).width<=width){pending+=token;continue;}
+   if(pending.trim()){line(pending.trimEnd());pending='';}
+   else pending='';
+   if(!token.trim())continue;
+   for(const ch of token){
+    if(pending&&ctx.measureText(pending+ch).width>width){line(pending);pending='';}
+    pending+=ch;
+   }
+  }
+  line(pending.trimEnd());
+ }
+ return pages.map((c,i)=>{
+  const g=c.getContext('2d');g.font='22px Arial, sans-serif';g.fillStyle='#000';g.textAlign='right';
+  g.fillText((i+1)+' / '+pages.length,W-M,H-56);
+  return c.toDataURL('image/jpeg',0.92);
+ });
+}
+async function exportEthicsPdf(text,printing){
+ if(!String(text).trim()){alert('O código de ética está vazio.');return;}
+ const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const preview=printing||ios?window.open('','_blank'):null;
+ if((printing||ios)&&!preview){alert('Permita abrir uma nova janela para acessar o PDF.');return;}
+ let url;
+ try{
+  const images=ethicsA4Pages(text);
+  const blob=pointA4Pdf(images);
+  const filename='Codigo_de_etica_do_templo_A4.pdf';
+  url=URL.createObjectURL(blob);
+  if(!preview){
+   const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);return;
+  }
+  const doc=preview.document;
+  doc.open();doc.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Código de ética - A4</title><style>body{margin:0;background:#eee;font:16px Arial,sans-serif}.ethics-tools{padding:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}.ethics-tools button,.ethics-tools a{font:inherit;padding:12px;border:1px solid #70452d;border-radius:8px;background:#fff;color:#43291b;text-decoration:none}.ethics-page{display:block;width:min(100%,210mm);height:auto;margin:10px auto;background:white}@page{size:A4 portrait;margin:0}@media print{html,body{margin:0!important;padding:0!important;background:#fff}.ethics-tools{display:none!important}.ethics-page{width:210mm;height:297mm;margin:0;break-after:page;page-break-after:always}.ethics-page:last-child{break-after:auto;page-break-after:auto}}</style></head><body><div class="ethics-tools" role="region" aria-label="Opções do PDF"></div></body></html>');doc.close();
+  const tools=doc.querySelector('.ethics-tools');
+  const a=doc.createElement('a');a.href=url;a.download=filename;a.textContent='Baixar PDF A4';tools.append(a);
+  const print=doc.createElement('button');print.type='button';print.textContent='Imprimir PDF A4';print.disabled=true;print.onclick=()=>preview.print();tools.append(print);
+  if(typeof navigator.canShare==='function'&&typeof File==='function'){
+   const file=new File([blob],filename,{type:'application/pdf'});
+   if(navigator.canShare({files:[file]})){
+    const share=doc.createElement('button');share.type='button';share.textContent='Compartilhar / Salvar em Arquivos';share.onclick=()=>navigator.share({files:[file],title:'Código de ética do templo'}).catch(()=>{});tools.append(share);
+   }
+  }
+  addPointPreviewClose(preview,tools);
+  await Promise.all(images.map(src=>new Promise((resolve,reject)=>{
+   const img=doc.createElement('img');img.className='ethics-page';img.alt='Página do código de ética';img.onload=resolve;img.onerror=reject;img.src=src;doc.body.append(img);
+  })));
+  print.disabled=false;
+  if(printing&&!preview.closed){preview.focus();preview.print();}
+ }catch(error){
+  if(url)URL.revokeObjectURL(url);
+  if(preview&&!preview.closed)preview.close();
+  alert('Não foi possível gerar o PDF: '+(error.message||'Tente novamente.'));
+ }
+}
+
 // A impressão rápida usa texto nativo e uma imagem leve em tons de cinza.
 // O PDF para guardar permanece no gerador de alta qualidade.
 async function pointDraftImage(source){
@@ -2225,8 +2299,10 @@ window.GESTAO_RENDER_TEMPLE_DATES($('view'),(data[current]||[]).find(row=>row.id
 return;}
 if(current==='📜 Código de ética do templo'){
 const item=(data[current]||[])[0]||{};
-$('view').innerHTML='<div class="card"><h2>📜 Código de ética do templo</h2><p class="muted">Escreva ou cole aqui o código de ética do templo. O texto ficará disponível para consulta nesta seção.</p><form id="ethics-form"><label for="ethics-text">Código de ética</label><textarea id="ethics-text" style="width:100%;min-height:55dvh;box-sizing:border-box;font-size:17px;line-height:1.6;padding:16px" placeholder="Digite o código de ética do templo..."></textarea><div class="actions"><button type="submit">Salvar código de ética</button></div><p id="ethics-feedback" role="status"></p></form></div>';
+$('view').innerHTML='<div class="card"><h2>📜 Código de ética do templo</h2><p class="muted">Escreva ou cole aqui o código de ética do templo. O texto ficará disponível para consulta nesta seção.</p><form id="ethics-form"><label for="ethics-text">Código de ética</label><textarea id="ethics-text" style="width:100%;min-height:55dvh;box-sizing:border-box;font-size:17px;line-height:1.6;padding:16px" placeholder="Digite o código de ética do templo..."></textarea><div class="actions"><button type="submit">Salvar código de ética</button><button type="button" id="ethics-download">⬇️ Baixar PDF</button><button type="button" id="ethics-print">🖨️ Imprimir PDF</button></div><p id="ethics-feedback" role="status"></p></form></div>';
 $('ethics-text').value=item.texto||'';
+$('ethics-download').onclick=()=>exportEthicsPdf($('ethics-text').value,false);
+$('ethics-print').onclick=()=>exportEthicsPdf($('ethics-text').value,true);
 $('ethics-form').onsubmit=e=>{e.preventDefault();const texto=$('ethics-text').value;data[current]=[{id:item.id||'codigo-etica-templo',texto}];try{save();$('ethics-feedback').textContent='Código de ética salvo neste aparelho.';}catch(err){$('ethics-feedback').textContent='Não foi possível salvar: '+err.message;}};
 return;
 }
