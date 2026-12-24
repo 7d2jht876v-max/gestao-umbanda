@@ -3181,6 +3181,17 @@ function handleFiscalSavedInvoice(button){
  if(kind!=='service'){
   status.textContent=kind==='mixed'?'Venda com produtos e serviços. Confira os documentos fiscais com a contabilidade. Nenhuma nota emitida.':kind==='goods'?'NFC-e: teste autorizado, sem valor fiscal. Primeira etapa restrita a velas do inventário Xangô com XML de entrada autorizado, conferência e dados fiscais validados. Outros produtos aguardam importação do XML e cadastro NCM. Emissão real ainda não habilitada.':'Confira os itens da venda. Nenhuma nota emitida.';
   if(kind==='goods'){const link=document.createElement('a');link.href='./nfce-validacao.html';link.target='_blank';link.rel='noopener noreferrer';link.textContent='Acompanhar habilitação NFC-e';link.style.display='block';link.style.marginTop='8px';status.appendChild(link);}
+  if(kind==='goods'&&current==='🛒 Venda Matriz'){
+   const report=document.createElement('p');report.setAttribute('role','status');report.textContent='Consultando a situação fiscal desta venda…';status.appendChild(report);
+   const fiscalStatusClient=fiscalClient;
+   if(!fiscalStatusClient){report.textContent='Entre na conta autorizada para consultar esta venda.';}
+   else fiscalStatusClient.rpc('gestao_nfce_matriz_status',{p_venda_id:String(row.id)}).then(({data:info,error})=>{
+    if(error||!info){report.textContent='Não foi possível consultar a situação fiscal. Nenhuma emissão foi confirmada.';return;}
+    if(info.autorizada===true&&info.status==='autorizada'&&info.protocolo){report.textContent='NFC-e autorizada: número '+info.numero+', série '+info.serie+', protocolo '+info.protocolo+'.';return;}
+    const labels={pendente_validacao:'Venda registrada na fila fiscal. Aguardando validação tributária e numeração; nenhuma NFC-e emitida.',preparada:'Documento preparado; aguardando autorização fiscal.',enviando:'Envio em andamento; consulte antes de repetir.',retorno_indeterminado:'Retorno ainda não confirmado; não reenvie.',rejeitada:'Documento não autorizado. Necessária conferência fiscal.',nao_preparada:'Esta venda ainda não está na fila fiscal.'};
+    report.textContent=labels[info.status]||'Situação fiscal não confirmada.';
+   }).catch(()=>{report.textContent='Consulta indisponível. Nenhuma emissão foi confirmada.';});
+  }
   if(kind==='goods')status.append(fiscalInvoiceSharePanel());
   return;
  }
