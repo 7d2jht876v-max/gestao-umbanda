@@ -3207,6 +3207,39 @@ function fiscalNfsePreview(row,tab){
  const dateLabel=/^\d{4}-\d{2}-\d{2}$/.test(date)?date.split('-').reverse().join('/'):'Não informada';
  return {service,total:total.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),dateLabel,customer:String(row.cpfCnpj||'').trim()?'Identificado na venda — confira os dados no cadastro':'Não informado — confirme se permitido'};
 }
+function fiscalNffLinkPanel(client,row,status,info,report){
+ const section=document.createElement('div');section.style.cssText='margin:10px 0;padding:10px;border:1px solid #c9b19c;border-radius:10px';
+ const label=document.createElement('strong');label.textContent='Vincular NFC-e já emitida (Nota Fiscal Fácil)';
+ const note=document.createElement('p');note.textContent='Use somente o XML oficial da nota desta venda. Não emite uma segunda nota, não cria venda e não baixa estoque.';
+ section.append(label,note);
+ let busy=false;
+ const result=document.createElement('p');result.setAttribute('role','status');
+ const verifyButton=document.createElement('button');verifyButton.type='button';verifyButton.textContent='Consultar autorização na SEFAZ';verifyButton.hidden=info.status!=='xml_externo_pendente';
+ async function verify(){
+  if(busy)return;busy=true;verifyButton.disabled=true;result.textContent='Consultando documento oficial…';
+  try{
+   const {data:out,error}=await client.functions.invoke('nfce-vincular-xml-matriz',{body:{venda_id:String(row.id)}});
+   if(error||!out)throw Error('Consulta indisponível.');
+   if(out.autorizada===true){const {data:f,error:e}=await client.rpc('gestao_nfce_matriz_status',{p_venda_id:String(row.id)});if(e||!f||f.autorizada!==true||!f.protocolo)throw Error('Autorização não confirmada.');report.textContent='NFC-e vinculada e autorizada: número '+f.numero+', série '+f.serie+', protocolo '+f.protocolo+'.';section.remove();await fiscalAuthorizedDocumentPanel(client,row,status);return;}
+   result.textContent=out.mensagem||'XML recebido; autorização ainda não confirmada.';
+  }catch{result.textContent='Consulta ainda indisponível. Não reemita esta venda.';}finally{busy=false;verifyButton.disabled=false;}
+ }
+ verifyButton.addEventListener('click',()=>void verify());
+ if(info.status==='pendente_validacao'){
+  const input=document.createElement('input');input.type='file';input.accept='.xml,application/xml,text/xml';input.setAttribute('aria-label','Selecionar XML autorizado da NFC-e');input.style.cssText='width:100%;margin:8px 0';
+  const button=document.createElement('button');button.type='button';button.textContent='Importar e vincular XML';
+  button.addEventListener('click',async()=>{
+   if(busy)return;const file=input.files?.[0];if(!file||file.size>1000000){result.textContent='Selecione um XML oficial de até 1 MB.';return;}
+   busy=true;button.disabled=true;result.textContent='Conferindo os dados da venda…';let saved=false;
+   try{const xml=await file.text();const {data:out,error}=await client.rpc('gestao_nfce_matriz_receber_xml',{p_venda_id:String(row.id),p_xml:xml});
+    if(error||!out?.recebido){result.textContent=error?.message||'Arquivo não vinculado. Confira os dados da nota.';return;}
+    saved=true;input.remove();button.remove();report.textContent='XML recebido. Aguardando confirmação oficial; não reemita.';verifyButton.hidden=false;
+   }catch{result.textContent='Não foi possível importar este XML.';}finally{busy=false;button.disabled=false;}
+   if(saved)await verify();
+  });section.append(input,button);
+ }
+ section.append(verifyButton,result);status.append(section);
+}
 function handleFiscalSavedInvoice(button){
  if(!isFiscalSaleTab(current)||document.documentElement.hasAttribute('data-gestao-read-only'))return;
  const row=(data[current]||[]).find(r=>String(r.id)===button.dataset.fiscalSavedNf);
@@ -3226,7 +3259,7 @@ function handleFiscalSavedInvoice(button){
     if(error||!info){report.textContent='Não foi possível consultar a situação fiscal. Nenhuma emissão foi confirmada.';return;}
     if(info.autorizada===true&&info.status==='autorizada'&&info.protocolo){report.textContent='NFC-e autorizada: número '+info.numero+', série '+info.serie+', protocolo '+info.protocolo+'.';void fiscalAuthorizedDocumentPanel(fiscalStatusClient,row,status);return;}
     const labels={pendente_validacao:'Venda registrada na fila fiscal. Aguardando validação tributária e numeração; nenhuma NFC-e emitida.',preparada:'Documento preparado; aguardando autorização fiscal.',enviando:'Envio em andamento; consulte antes de repetir.',retorno_indeterminado:'Retorno ainda não confirmado; não reenvie.',rejeitada:'Documento não autorizado. Necessária conferência fiscal.',nao_preparada:'Esta venda ainda não está na fila fiscal.'};
-    report.textContent=(labels[info.status]||'Situação fiscal não confirmada.')+' XML e PDF aparecem aqui somente depois da autorização fiscal.';
+    report.textContent=(info.status==='xml_externo_pendente'?'XML externo recebido, aguardando confirmação na SEFAZ. Não reemita esta venda.':labels[info.status]||'Situação fiscal não confirmada.')+' XML e PDF aparecem aqui somente depois da autorização fiscal.';if(['pendente_validacao','xml_externo_pendente'].includes(info.status))fiscalNffLinkPanel(fiscalStatusClient,row,status,info,report);
    }).catch(()=>{report.textContent='Consulta indisponível. Nenhuma emissão foi confirmada.';});
   }
   if(kind==='goods'&&current!=='🛒 Venda Matriz')status.append(fiscalInvoiceSharePanel());
