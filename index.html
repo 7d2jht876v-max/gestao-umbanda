@@ -999,13 +999,15 @@ let pointAccessBusy=false;
 const templeAxeExportTab='📅 Axés da semana';
 const orixaAxeExportTab='🌿 Axés orixás';
 const guardianAxeExportTab='🌿 Axés';
-const pointExportEnabled=tab=>tab===orixaPointTab||tab===templeAxeExportTab||tab===orixaAxeExportTab||tab===guardianAxeExportTab;
+const guardianPointExportTab='🛡️ Pontos riscados dos guardiões';
+const pointExportEnabled=tab=>tab===orixaPointTab||tab===templeAxeExportTab||tab===orixaAxeExportTab||tab===guardianAxeExportTab||tab===guardianPointExportTab;
 function pointExportContent(row,tab){
  if(tab===templeAxeExportTab||tab===orixaAxeExportTab||tab===guardianAxeExportTab)return {heading:tab===guardianAxeExportTab?'Templo Xangô · Axés guardiões':tab===templeAxeExportTab?'Templo Xangô · Axés templo':'Templo Xangô · Axés orixás',kind:'Axé',file:tab===guardianAxeExportTab?'axe-guardioes':tab===templeAxeExportTab?'axe-templo':'axe-orixas',name:row.titulo,leading:[['Médium',row.medium],['Nome do axé',row.titulo]],details:[['1 - Papel cor',row.papelCor],['2 - Bebida',row.bebida],['3 - Material',row.materiais],['Como preparar',row.comoPreparar]]};
+ if(tab===guardianPointExportTab)return {heading:'Templo Xangô · Pontos riscados dos guardiões',kind:'Ponto riscado',file:'ponto-riscado-guardiao',name:row.guardiao,leading:[['Médium vinculado',row.medium],['Nome do guardião',row.guardiao]],details:[['Significado do ponto',row.significado]]};
  return {heading:'Templo Xangô · Pontos riscados orixás',kind:'Ponto riscado',file:'ponto-riscado',name:row.orixa,leading:[['Médium',row.medium],['Orixá',row.orixa]],details:[['Significado do ponto',row.significado]]};
 }
 function pointPdfActions(row){
- return pointExportEnabled(current)?'<button type="button" data-point-pdf="print" data-point-id="'+esc(row.id)+'">'+(current===guardianAxeExportTab?'🖨️ Imprimir rascunho rápido':'🖨️ Imprimir rápido')+'</button><button type="button" data-point-pdf="save" data-point-id="'+esc(row.id)+'">'+(current===guardianAxeExportTab?'⬇️ Baixar PDF':'💾 Salvar PDF')+'</button>':'';
+ return pointExportEnabled(current)?'<button type="button" data-point-pdf="print" data-point-id="'+esc(row.id)+'">'+((current===guardianAxeExportTab||current===guardianPointExportTab)?'🖨️ Imprimir rascunho rápido':'🖨️ Imprimir rápido')+'</button><button type="button" data-point-pdf="save" data-point-id="'+esc(row.id)+'">'+((current===guardianAxeExportTab||current===guardianPointExportTab)?'⬇️ Baixar PDF':'💾 Salvar PDF')+'</button>':'';
 }
 async function pointA4Pages(row,tab=orixaPointTab){
  const content=pointExportContent(row,tab);
@@ -1065,7 +1067,7 @@ async function pointA4Pages(row,tab=orixaPointTab){
 
 // Exportação local de materiais do templo: A4, sem alterar cadastros.
 const materialPdfTabs=new Set(['📅 Datas comemorativas','📎 Anexar foto ou arquivo','📖 Templo Xangô Filosofia','🕯️ Cor das velas e seu significado','📖 Características dos Orixás','🪘 A história do atabaque','✨ Ambientes energéticos','🛡️ Defesa psíquica']);
-const materialAttachmentTabs=new Set(['🎓 Estudos','⚒️ Linhas de Trabalho Templo Xangô','📖 História do templo',...materialPdfTabs]);
+const materialAttachmentTabs=new Set(['🎓 Estudos','⚒️ Linhas de Trabalho Templo Xangô','📖 História do templo','📋 Escala de axé para a mesa Exu',...materialPdfTabs]);
 function materialPdfActions(scope){return '<button type="button" class="drive-link" data-material-pdf="'+scope+'-download">⬇️ Baixar PDF</button><button type="button" class="drive-link" data-material-pdf="'+scope+'-print">🖨️ Imprimir rascunho rápido</button>';}
 function materialPdfParts(raw,html=false){
  const parts=[];const text=(value,heading=false)=>{if(String(value||'').trim())parts.push({text:String(value),heading});};
