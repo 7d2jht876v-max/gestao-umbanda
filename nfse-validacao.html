@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-r8OChMtTUf5g0CcknUpLiOZuc7y2dQvsfDi9KfTtVgA='; style-src 'unsafe-inline'; connect-src https://ncbzzzfbdzwduldifdbf.supabase.co; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oE+xtE8Ro4SkGRnu0lZRyWPiCNZqErDX42NAIMB9u7s='; style-src 'unsafe-inline'; connect-src https://ncbzzzfbdzwduldifdbf.supabase.co; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer"><title>Gestão Umbanda — Teste NFS-e</title>
-<style>*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f5f5f5;color:#182521;margin:0;padding:20px}main{max-width:500px;margin:0 auto;background:white;border:1px solid #c8d3ce;border-radius:16px;padding:24px}h1{font-size:25px;margin:0 0 8px}p{line-height:1.5}label{display:block;font-weight:600;margin:16px 0 6px}input{width:100%;font:inherit;border:1px solid #7c8983;border-radius:8px;padding:12px;min-height:44px;background:white;color:black}button{width:100%;font:inherit;font-weight:bold;color:white;background:#246a40;border:0;border-radius:8px;min-height:48px;margin-top:20px}button:disabled{opacity:.55}#result{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:8px;background:#edf5ef;margin-top:16px}a{color:#185c37}</style></head><body><main><h1>Teste fiscal NFS-e</h1><p>São Jorge — matriz. Somente homologação. Nenhuma nota é emitida e o certificado não é armazenado nesta etapa.</p>
+<style>*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#f5f5f5;color:#182521;margin:0;padding:20px}main{max-width:500px;margin:0 auto;background:white;border:1px solid #c8d3ce;border-radius:16px;padding:24px}h1{font-size:25px;margin:0 0 8px}p{line-height:1.5}label{display:block;font-weight:600;margin:16px 0 6px}input{width:100%;font:inherit;border:1px solid #7c8983;border-radius:8px;padding:12px;min-height:44px;background:white;color:black}button{width:100%;font:inherit;font-weight:bold;color:white;background:#246a40;border:0;border-radius:8px;min-height:48px;margin-top:20px}button:disabled{opacity:.55}#result{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border-radius:8px;background:#edf5ef;margin-top:16px}a{color:#185c37}</style></head><body><main><h1>Teste fiscal NFS-e</h1><p>São Jorge — matriz. Ao confirmar, o certificado A1 e sua senha serão guardados no cofre criptografado do servidor após a validação de conexão. Somente homologação; nenhuma nota real será emitida.</p>
 <form id="form" autocomplete="off"><label for="email">E-mail do ADM</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">Senha do Gestão Umbanda</label><input id="password" type="password" autocomplete="current-password" required>
-<label for="p12">Certificado A1 (.p12 ou .pfx)</label><input id="p12" type="file" accept=".p12,.pfx,application/x-pkcs12" required>
+<label for="p12">Certificado A1 (.p12 ou .pfx)</label><input id="p12" type="file" required>
 <label for="pin">Senha do certificado A1</label><input id="pin" type="password" autocomplete="off" required>
-<button id="go" type="submit">Validar conexão em teste</button></form>
+<button id="go" type="submit">Instalar A1 no cofre e validar</button></form>
 <div id="result" role="status" aria-live="polite">Preencha os dados para iniciar.</div>
 <p><a href="./index.html">Voltar ao Gestão Umbanda</a></p></main><script src="./supabase-config.js"></script><script>
 "use strict";
@@ -27,15 +27,15 @@ form.addEventListener("submit",async e=>{
     if(!auth.ok){show("Não foi possível entrar. Confira o e-mail e a senha ADM.");return;}
     token=(await auth.json()).access_token;
     if(!token){show("Sessão não confirmada.");return;}
-    show("Testando o A1 no ambiente fiscal de homologação. Nenhuma nota será emitida…");
+    show("Validando o A1 no ambiente fiscal de homologação e preparando a gravação no cofre. Nenhuma nota será emitida…");
     bytes=new Uint8Array(await file.files[0].arrayBuffer());
     payload={p12:btoa(String.fromCharCode(...bytes)),senha:pin.value};
     pin.value="";
-    const res=await fetch(cfg.url+"/functions/v1/nfse-homologacao-matriz?acao=validar-a1",{method:"POST",headers:{"apikey":cfg.publishableKey,"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store",signal:AbortSignal.timeout(30000)});
+    const res=await fetch(cfg.url+"/functions/v1/nfse-homologacao-matriz?acao=instalar-a1",{method:"POST",headers:{"apikey":cfg.publishableKey,"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(payload),cache:"no-store",signal:AbortSignal.timeout(30000)});
     const body=await res.json().catch(()=>({}));
-    if(!res.ok){show(body.error||"Teste indisponível. Nenhum certificado foi armazenado.");return;}
-    show(body.validacaoCompleta?"Teste de comunicação confirmado. Certificado ainda não armazenado. Avise no ChatGPT para continuar.":"Validação não confirmada. HTTP "+String(body.http??"não disponível")+". Certificado apresentado: "+(body.certificadoApresentado?"sim":"não confirmado")+". Nenhuma nota emitida. Envie uma foto deste resultado.");
-  }catch{show("Não foi possível completar a conexão. Nenhuma nota emitida; confirme o resultado antes de repetir.");}
+    if(!res.ok){show(body.error||"Teste indisponível. Estado do cofre não confirmado.");return;}
+    show(body.validacaoCompleta&&body.armazenado?"CERTIFICADO INSTALADO NO COFRE. Conexão de teste confirmada. Nenhuma nota real emitida. Avise no ChatGPT para continuar.":"Validação não confirmada. HTTP "+String(body.http??"não disponível")+". Certificado apresentado: "+(body.certificadoApresentado?"sim":"não confirmado")+". Nenhuma nota emitida. Envie uma foto deste resultado.");
+  }catch{show("Não foi possível confirmar o resultado. Nenhuma nota emitida; verifique o estado do cofre antes de repetir.");}
   finally{password.value="";pin.value="";file.value="";token="";if(payload){payload.p12="";payload.senha="";}bytes?.fill(0);submit.disabled=false;}
 });
 </script></body></html>
