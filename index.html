@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#70452d"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão Umbanda"><title>Gestão Umbanda — atualização 218.37</title><link rel="manifest" href="./manifest.webmanifest?v=217.35"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=217"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=217"><style>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#70452d"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gestão Umbanda"><title>Gestão Umbanda — atualização 218.37</title><link rel="manifest" href="./manifest.webmanifest?v=217.36"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=217"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=217"><style>
 :root{font-family:system-ui,-apple-system,sans-serif;color:#183a34;background:#f4f7f5}*{box-sizing:border-box}body{margin:0}header{background:#164b43;color:white;padding:24px 18px}h1{margin:0;font-size:26px}header p{margin:6px 0 0;opacity:.9}main{max-width:720px;margin:auto;padding:18px}.notice{background:#fff3d7;border:1px solid #e6c575;padding:13px;border-radius:12px;font-size:14px}nav{display:flex;gap:8px;overflow:auto;padding:16px 0}button{border:0;border-radius:10px;padding:12px 15px;background:#16685b;color:white;font-weight:650;cursor:pointer}nav button{white-space:nowrap;background:#e0ebe7;color:#164b43}nav button.active{background:#16685b;color:white}section{background:white;border-radius:14px;padding:18px;box-shadow:0 2px 12px #1232}h2{margin-top:0}label{display:block;font-weight:600;margin:14px 0 5px}input,select{width:100%;padding:12px;border:1px solid #bbc9c4;border-radius:9px;font:inherit}.item{padding:13px 0;border-bottom:1px solid #e2e9e6;overflow-wrap:anywhere}.item small{display:block;color:#61736d;margin-top:4px}.muted{color:#647770}.danger{background:#9e3c3c;margin-top:15px}footer{font-size:12px;text-align:center;color:#667b73;padding:24px}
 @media(max-width:600px){main{padding:12px}section{padding:12px}nav{position:sticky;top:0;background:#f4f7f5;z-index:3}table,thead,tbody,tr,td{display:block}thead{display:none}tr{border:1px solid #dce8e3;border-radius:12px;padding:12px;margin:12px 0}td{padding:6px 0;overflow-wrap:anywhere}td::before{content:attr(data-label);display:block;font-weight:700;color:#43665c;font-size:12px}textarea{width:100%;min-height:90px;border:1px solid #bbc9c4;border-radius:9px;font:inherit;padding:10px}} .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}.tile{background:#edf5f1;padding:12px;border-radius:12px}.stat{font-size:24px;font-weight:700}.card{margin-bottom:14px}table{width:100%;border-collapse:collapse}td,th{padding:8px;text-align:left;border-bottom:1px solid #e4eae7}textarea{font:inherit}
 /* Visual responsivo: iPhone e computador */
@@ -3694,6 +3694,39 @@ function fiscalNfsePreview(row,tab){
  const dateLabel=/^\d{4}-\d{2}-\d{2}$/.test(date)?date.split('-').reverse().join('/'):'Não informada';
  return {service,total:total.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}),dateLabel,customer:String(row.cpfCnpj||'').trim()?'Identificado na venda — confira os dados no cadastro':'Não informado — confirme se permitido'};
 }
+function fiscalNffLinkPanel(client,row,status,info,report){
+ const section=document.createElement('div');section.style.cssText='margin:10px 0;padding:10px;border:1px solid #c9b19c;border-radius:10px';
+ const label=document.createElement('strong');label.textContent='Vincular NFC-e já emitida (Nota Fiscal Fácil)';
+ const note=document.createElement('p');note.textContent='Use somente o XML oficial da nota desta venda. Não emite uma segunda nota, não cria venda e não baixa estoque.';
+ section.append(label,note);
+ let busy=false;
+ const result=document.createElement('p');result.setAttribute('role','status');
+ const verifyButton=document.createElement('button');verifyButton.type='button';verifyButton.textContent='Consultar autorização na SEFAZ';verifyButton.hidden=info.status!=='xml_externo_pendente';
+ async function verify(){
+  if(busy)return;busy=true;verifyButton.disabled=true;result.textContent='Consultando documento oficial…';
+  try{
+   const {data:out,error}=await client.functions.invoke('nfce-vincular-xml-matriz',{body:{venda_id:String(row.id)}});
+   if(error||!out)throw Error('Consulta indisponível.');
+   if(out.autorizada===true){const {data:f,error:e}=await client.rpc('gestao_nfce_matriz_status',{p_venda_id:String(row.id)});if(e||!f||f.autorizada!==true||!f.protocolo)throw Error('Autorização não confirmada.');report.textContent='NFC-e vinculada e autorizada: número '+f.numero+', série '+f.serie+', protocolo '+f.protocolo+'.';section.remove();await fiscalAuthorizedDocumentPanel(client,row,status);return;}
+   result.textContent=out.mensagem||'XML recebido; autorização ainda não confirmada.';
+  }catch{result.textContent='Consulta ainda indisponível. Não reemita esta venda.';}finally{busy=false;verifyButton.disabled=false;}
+ }
+ verifyButton.addEventListener('click',()=>void verify());
+ if(info.status==='pendente_validacao'){
+  const input=document.createElement('input');input.type='file';input.accept='.xml,application/xml,text/xml';input.setAttribute('aria-label','Selecionar XML autorizado da NFC-e');input.style.cssText='width:100%;margin:8px 0';
+  const button=document.createElement('button');button.type='button';button.textContent='Importar e vincular XML';
+  button.addEventListener('click',async()=>{
+   if(busy)return;const file=input.files?.[0];if(!file||file.size>1000000){result.textContent='Selecione um XML oficial de até 1 MB.';return;}
+   busy=true;button.disabled=true;result.textContent='Conferindo os dados da venda…';let saved=false;
+   try{const xml=await file.text();const {data:out,error}=await client.rpc('gestao_nfce_matriz_receber_xml',{p_venda_id:String(row.id),p_xml:xml});
+    if(error||!out?.recebido){result.textContent=error?.message||'Arquivo não vinculado. Confira os dados da nota.';return;}
+    saved=true;input.remove();button.remove();report.textContent='XML recebido. Aguardando confirmação oficial; não reemita.';verifyButton.hidden=false;
+   }catch{result.textContent='Não foi possível importar este XML.';}finally{busy=false;button.disabled=false;}
+   if(saved)await verify();
+  });section.append(input,button);
+ }
+ section.append(verifyButton,result);status.append(section);
+}
 function handleFiscalSavedInvoice(button){
  if(!isFiscalSaleTab(current)||document.documentElement.hasAttribute('data-gestao-read-only'))return;
  const row=(data[current]||[]).find(r=>String(r.id)===button.dataset.fiscalSavedNf);
@@ -3713,7 +3746,7 @@ function handleFiscalSavedInvoice(button){
     if(error||!info){report.textContent='Não foi possível consultar a situação fiscal. Nenhuma emissão foi confirmada.';return;}
     if(info.autorizada===true&&info.status==='autorizada'&&info.protocolo){report.textContent='NFC-e autorizada: número '+info.numero+', série '+info.serie+', protocolo '+info.protocolo+'.';void fiscalAuthorizedDocumentPanel(fiscalStatusClient,row,status);return;}
     const labels={pendente_validacao:'Venda registrada na fila fiscal. Aguardando validação tributária e numeração; nenhuma NFC-e emitida.',preparada:'Documento preparado; aguardando autorização fiscal.',enviando:'Envio em andamento; consulte antes de repetir.',retorno_indeterminado:'Retorno ainda não confirmado; não reenvie.',rejeitada:'Documento não autorizado. Necessária conferência fiscal.',nao_preparada:'Esta venda ainda não está na fila fiscal.'};
-    report.textContent=(labels[info.status]||'Situação fiscal não confirmada.')+' XML e PDF aparecem aqui somente depois da autorização fiscal.';
+    report.textContent=(info.status==='xml_externo_pendente'?'XML externo recebido, aguardando confirmação na SEFAZ. Não reemita esta venda.':labels[info.status]||'Situação fiscal não confirmada.')+' XML e PDF aparecem aqui somente depois da autorização fiscal.';if(['pendente_validacao','xml_externo_pendente'].includes(info.status))fiscalNffLinkPanel(fiscalStatusClient,row,status,info,report);
    }).catch(()=>{report.textContent='Consulta indisponível. Nenhuma emissão foi confirmada.';});
   }
   if(kind==='goods'&&current!=='🛒 Venda Matriz')status.append(fiscalInvoiceSharePanel());
@@ -3774,7 +3807,7 @@ render();
 
 })();
 
-</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="./supabase-config.js?v=217.35"></script><script>
+</script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="./supabase-config.js?v=217.36"></script><script>
 /* Gestão Umbanda: login e sincronização explícita; exige executar supabase-setup.sql.
    Dados locais existentes nunca são enviados automaticamente. */
 (async()=>{
@@ -5193,7 +5226,7 @@ const field=document.createElement('textarea');field.id='medium-install-link';fi
 const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar link';copy.style.marginRight='12px';
 const link=document.createElement('a');link.textContent='Abrir link de instalação';link.className='drive-link';link.style.setProperty('color','#ffdf00','important');
 const feedback=document.createElement('p');feedback.setAttribute('role','status');
-function generateInstallLink(){const url=new URL(location.pathname,location.origin);url.searchParams.set('v','217.35');url.searchParams.set('acesso','medium');field.value=url.href;link.href=url.href;feedback.textContent='Link pronto para copiar e enviar aos médiuns.';}
+function generateInstallLink(){const url=new URL(location.pathname,location.origin);url.searchParams.set('v','217.36');url.searchParams.set('acesso','medium');field.value=url.href;link.href=url.href;feedback.textContent='Link pronto para copiar e enviar aos médiuns.';}
 generate.onclick=generateInstallLink;
 copy.onclick=async()=>{try{if(!navigator.clipboard?.writeText)throw Error('Cópia manual');await navigator.clipboard.writeText(field.value);feedback.textContent='Link copiado!';}catch{field.focus();field.select();field.setSelectionRange(0,field.value.length);feedback.textContent='Link selecionado. Toque e segure no campo e escolha Copiar.';}};
 share.append(heading,generate,label,field,copy,link,feedback);controls.append(share);generateInstallLink();
