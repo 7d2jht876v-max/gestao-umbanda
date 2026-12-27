@@ -1033,7 +1033,7 @@ const weeklyAxeTabIndex=sections.indexOf('📅 Axés da semana');if(weeklyAxeTab
 const gameTabIndex=sections.indexOf('🔮 Jogo de tarô cigano e Búzios');
 if(gameTabIndex>=0)sections.push(...sections.splice(gameTabIndex,1));
 sections.push(...sections.splice(sections.indexOf('🤲 Doações'),1));
-const sectionLabel=s=>s==='📷 Mural de eventos'?'📷 Mural de eventos e fotos':s==='📋 Trabalhos Templo'?'📋 NF prestação de serviços':s==='📦 Inventário inicial'?'📦 Inventário Xangô':s==='🛒 Venda Matriz'?'🛒 Vendas Lojas Inventário Xangô':s==='🛒 Venda São Jorge'?'🛒 Vendas Lojas Inventário São Jorge':s==='🛒 Venda NF'?'🛒 Vendas NF São Jorge e Xangô':s==='🧾 Entradas fiscais'?'🧾 Estoque NF':s==='🏭 Produção própria'?'🏭 Estoque fabricação própria':s==='📝 Anexar texto'?'🔒 Estudo privado':s==='🌿 Axés'?'🌿 Axés guardiões':s==='📅 Axés da semana'?'📅 Axés templo':s==='📎 Anexar foto ou arquivo'?'📖 História do povo cigano':s==='🔮 Jogo de tarô cigano e Búzios'?'🔮 Baralho Cigano e Búzios':s==='📖 Características dos Orixás'?'📖 Características dos filhos de cada orixá':s==='📋 Atendimentos'?'📋 Atendimento / Jogo / Radiestesia':s;
+const sectionLabel=s=>s==='📋 Prontuário das camarinhas'?'📋 Animal do Poder':s==='📷 Mural de eventos'?'📷 Mural de eventos e fotos':s==='📋 Trabalhos Templo'?'📋 NF prestação de serviços':s==='📦 Inventário inicial'?'📦 Inventário Xangô':s==='🛒 Venda Matriz'?'🛒 Vendas Lojas Inventário Xangô':s==='🛒 Venda São Jorge'?'🛒 Vendas Lojas Inventário São Jorge':s==='🛒 Venda NF'?'🛒 Vendas NF São Jorge e Xangô':s==='🧾 Entradas fiscais'?'🧾 Estoque NF':s==='🏭 Produção própria'?'🏭 Estoque fabricação própria':s==='📝 Anexar texto'?'🔒 Estudo privado':s==='🌿 Axés'?'🌿 Axés guardiões':s==='📅 Axés da semana'?'📅 Axés templo':s==='📎 Anexar foto ou arquivo'?'📖 História do povo cigano':s==='🔮 Jogo de tarô cigano e Búzios'?'🔮 Baralho Cigano e Búzios':s==='📖 Características dos Orixás'?'📖 Características dos filhos de cada orixá':s==='📋 Atendimentos'?'📋 Atendimento / Jogo / Radiestesia':s;
 const blank=()=>Object.fromEntries([...sections.filter(s=>configs[s]),curaProjectKey].map(s=>[s,[]]));
 let data=blank();try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d&&typeof d==='object'){for(const s of Object.keys(data))if(Array.isArray(d[s]))data[s]=d[s];if(d._deleted&&typeof d._deleted==='object')data._deleted=d._deleted;}}catch(e){}
 let current=sections[0];
@@ -3682,7 +3682,7 @@ function compactGeneralRecords(){
  };const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';const addSurgery=document.createElement('button');addSurgery.type='button';addSurgery.textContent='+ Nova cirurgia';addSurgery.onclick=()=>detail.querySelector('.cura-history-panel')?.openSurgery?.();actions.append(next,addSurgery);detail.insertBefore(actions,detail.querySelector('.cura-history-panel'));}}
  if(tab==='📋 Prontuário das camarinhas'){
  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
- for(const [action,label] of [['download','⬇️ Baixar PDF'],['print','🖨️ Imprimir rascunho rápido']]){const btn=document.createElement('button');btn.type='button';btn.dataset.mediumPdf=action;btn.textContent=label;btn.onclick=()=>materialPdfRun(btn,()=>({heading:'Prontuário das camarinhas',singlePage:true,parts:[{text:'Nome do médium: '+(row.medium||'')},{text:'Anexos: '+files.length},...files.map(f=>({text:f.nome||'Arquivo'}))]}));actions.append(btn);}
+ for(const [action,label] of [['download','⬇️ Baixar PDF'],['print','🖨️ Imprimir rascunho rápido']]){const btn=document.createElement('button');btn.type='button';btn.dataset.mediumPdf=action;btn.textContent=label;btn.onclick=()=>materialPdfRun(btn,()=>({heading:'Animal do Poder',singlePage:true,parts:[{text:'Nome do médium: '+(row.medium||'')},{text:'Anexos: '+files.length},...files.map(f=>({text:f.nome||'Arquivo'}))]}));actions.append(btn);}
  detail.append(actions);
  }
  if(cura&&files.length){const attachments=document.createElement('div');attachments.innerHTML=debtAttachmentLinks(files);detail.append(attachments);}
@@ -4599,7 +4599,7 @@ function mountMemberMonthAgenda(target,accountId,readEntries,openDaily,newPerson
   host.append(actions);return actions;
  }
  function memberPdfRecord(title,row,cols,api){
-  if(title==='📋 Prontuário das camarinhas'){const files=Array.isArray(row.anexos)?row.anexos:[];return {heading:'Prontuário das camarinhas',singlePage:true,parts:[{text:'Nome do médium: '+(row.medium||'')},{text:'Anexos: '+files.length},...files.map(f=>({text:f.nome||'Arquivo'}))]};}
+  if(title==='📋 Animal do Poder'){const files=Array.isArray(row.anexos)?row.anexos:[];return {heading:'Animal do Poder',singlePage:true,parts:[{text:'Nome do médium: '+(row.medium||'')},{text:'Anexos: '+files.length},...files.map(f=>({text:f.nome||'Arquivo'}))]};}
   const parts=[];
   for(const [key,label,type] of cols){
    const value=row[key];if(value==null||value===''||type==='link'||type==='attachments')continue;
@@ -5168,7 +5168,7 @@ finally{saveAgenda.disabled=false;newAgenda.disabled=false;}
 };
 d.camarinhasLiberadas=(Array.isArray(d.camarinhasLiberadas)?d.camarinhasLiberadas:[]).filter(r=>med.id!=null&&String(r.ownerMediumId||'')===String(med.id)&&String(r.medium||'').trim().toLocaleLowerCase('pt-BR')===String(med.nome||'').trim().toLocaleLowerCase('pt-BR')&&String(med.nome||'').trim()&&String(med.email||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase());
 d.prontuariosCamarinhas=(Array.isArray(d.prontuariosCamarinhas)?d.prontuariosCamarinhas:[]).filter(r=>med.id!=null&&String(r.ownerMediumId||'')===String(med.id)&&String(r.medium||'').trim().toLocaleLowerCase('pt-BR')===String(med.nome||'').trim().toLocaleLowerCase('pt-BR')&&String(med.email||'').trim().toLowerCase()===String(user.email||'').trim().toLowerCase());
-recordsPanel('prontuariosCamarinhas','📋 Prontuário das camarinhas',[['medium','Nome do médium'],['anexos','Arquivos e fotos','attachments']]);
+recordsPanel('prontuariosCamarinhas','📋 Animal do Poder',[['medium','Nome do médium'],['anexos','Arquivos e fotos','attachments']]);
 recordsPanel('camarinhasLiberadas','🕯️ Camarinhas',[['titulo','Nome da camarinha'],['orixa','Orixá'],['inicio','Data de início'],['termino','Data de término'],['anexos','Arquivos e fotos','attachments']]);
 recordsPanel('exerciciosCamarinhas','📂 Exercícios das camarinhas',[['titulo','Pasta'],['anexos','Arquivos','attachments']]);
 recordsPanel('comunicados','📢 Comunicados',[['data','Data'],['titulo','Título'],['mensagem','Mensagem'],['anexos','Arquivos e fotos','attachments']]);
