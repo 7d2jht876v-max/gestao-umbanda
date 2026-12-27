@@ -439,7 +439,7 @@ function mountTempleSocialShare(buttonHost,panelHost,details,getSelected,prepare
   status.textContent=copied?'Endereço e link do Google Maps copiados.':'Selecione e copie o texto abaixo.';
  };
  shareLocation.onclick=async()=>{
-  const payload={title:'Templo Xangô',text:'📍 Como chegar ao Templo Xangô\\n'+details.address,url:details.google};
+  const payload={title:'Templo Xangô',text:'📍 Como chegar ao Templo Xangô\n'+details.address,url:details.google};
   if(!canShare(payload)){status.textContent=await copyText()?'Localização copiada. Cole na rede social.':'Copie o texto abaixo.';return;}
   try{await navigator.share(payload);status.textContent='Confira o compartilhamento na rede escolhida.';}
   catch(e){status.textContent=e.name==='AbortError'?'Compartilhamento cancelado.':'Use Copiar e compartilhar para copiar a localização.';}
