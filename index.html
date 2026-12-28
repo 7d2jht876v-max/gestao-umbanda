@@ -4179,6 +4179,19 @@ function handleFiscalSavedInvoice(button){
    else fiscalStatusClient.rpc('gestao_nfce_matriz_status',{p_venda_id:String(row.id)}).then(({data:info,error})=>{
     if(error||!info){report.textContent='Não foi possível consultar a situação fiscal. Nenhuma emissão foi confirmada.';return;}
     if(info.autorizada===true&&info.status==='autorizada'&&info.protocolo){report.textContent='NFC-e autorizada: número '+info.numero+', série '+info.serie+', protocolo '+info.protocolo+'.';void fiscalAuthorizedDocumentPanel(fiscalStatusClient,row,status);return;}
+    if(info.status==='preparada'){
+     report.textContent='Documento assinado e preparado. Use Transmitir NFC-e para solicitar a autorização na SEFAZ.';
+     const send=document.createElement('button');send.type='button';send.textContent='Transmitir NFC-e';send.style.cssText='display:block;margin:8px 0';status.append(send);
+     send.onclick=async()=>{send.disabled=true;report.textContent='Solicitando autorização fiscal. Não repita o envio.';
+      try{
+       const {data:out,error:err}=await fiscalStatusClient.functions.invoke('nfce-transmitir-matriz',{body:{venda_id:String(row.id)}});
+       const {data:latest,error:statusError}=await fiscalStatusClient.rpc('gestao_nfce_matriz_status',{p_venda_id:String(row.id)});
+       if(!statusError&&latest?.autorizada===true&&latest.status==='autorizada'&&latest.protocolo){report.textContent='NFC-e autorizada: número '+latest.numero+', série '+latest.serie+', protocolo '+latest.protocolo+'.';send.remove();await fiscalAuthorizedDocumentPanel(fiscalStatusClient,row,status);return;}
+       report.textContent=out?.mensagem||out?.error||(err?'Transmissão não confirmada. Consulte a situação antes de qualquer novo envio.':'Autorização não confirmada. Consulte novamente a situação fiscal.');
+      }catch{report.textContent='Retorno não confirmado. Consulte a situação antes de qualquer novo envio.';}
+     };
+     return;
+    }
     const labels={pendente_validacao:'Venda registrada na fila fiscal. Aguardando validação tributária e numeração; nenhuma NFC-e emitida.',preparada:'Documento preparado; aguardando autorização fiscal.',enviando:'Envio em andamento; consulte antes de repetir.',retorno_indeterminado:'Retorno ainda não confirmado; não reenvie.',rejeitada:'Documento não autorizado. Necessária conferência fiscal.',nao_preparada:'Venda original localizada e disponível neste prontuário. A preparação fiscal desta venda depende da habilitação do emissor; não cadastre outra venda.'};
     report.textContent=(info.status==='xml_externo_pendente'?'XML externo recebido, aguardando confirmação na SEFAZ. Não reemita esta venda.':labels[info.status]||'Situação fiscal não confirmada.')+' XML e PDF aparecem aqui somente depois da autorização fiscal.';if(info.status==='pendente_validacao'){
      const checks=document.createElement('div');checks.style.cssText='margin:10px 0;padding:12px;border:1px solid #c9b19c;border-radius:8px;background:#fff8eb;color:#513315';checks.textContent='Verificando requisitos de emissão no servidor…';status.append(checks);
@@ -4186,7 +4199,7 @@ function handleFiscalSavedInvoice(button){
       if(preError||!pre){checks.textContent='Não foi possível verificar a configuração fiscal. Não reenvie a venda.';return;}
       checks.replaceChildren();const heading=document.createElement('strong');heading.textContent='Requisitos para emissão automática desta venda';checks.append(heading);
       if(Array.isArray(pre.pendencias)&&pre.pendencias.length){const list=document.createElement('ul');for(const item of pre.pendencias){const li=document.createElement('li');li.textContent=String(item);list.append(li);}checks.append(list);}
-      const summary=document.createElement('p');summary.textContent=pre.pronta===true?'Requisitos fiscais conferidos. O serviço de transmissão real ainda precisa ser disponibilizado e validado. Nenhuma nota foi emitida.':'Venda preservada; nenhuma nota foi emitida. Corrija as pendências antes de transmitir.';checks.append(summary);
+      const summary=document.createElement('p');summary.textContent=pre.pronta===true?'Requisitos fiscais conferidos. O documento fiscal ainda precisa ser preparado e assinado antes da transmissão. Nenhuma nota foi emitida.':'Venda preservada; nenhuma nota foi emitida. Corrija as pendências antes de transmitir.';checks.append(summary);
      }).catch(()=>{checks.textContent='Não foi possível consultar os requisitos fiscais. Nenhuma nota foi emitida.';});
     }
     if(['pendente_validacao','xml_externo_pendente'].includes(info.status))fiscalNffLinkPanel(fiscalStatusClient,row,status,info,report);
