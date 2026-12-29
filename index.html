@@ -1290,6 +1290,75 @@ async function materialPdfAttachment(link){
  if(!parts.length)throw Error('O documento não tem conteúdo legível.');
  return {heading,parts};
 }
+// Animal do Poder: imprimir na própria tela, sem depender de pop-ups.
+const animalViews=new WeakMap();
+async function animalOutput(btn,file){
+ if(btn.disabled||!animalArtFile(file))return;
+ const print=(btn.dataset.mediumPdf||btn.dataset.materialPdf||'').endsWith('print');
+ const label=btn.textContent;
+ let timer;
+ btn.disabled=true;btn.textContent='Abrindo arte…';
+ try{
+  const prepare=async()=>{
+   const viewer=Array.from(document.querySelectorAll('.gestao-inline-viewer')).find(v=>animalViews.get(v)?.source===file.url);
+   const ready=animalViews.get(viewer);
+   const source=ready?.url||file.url;
+   const pdf=/\.pdf$/i.test(file.nome||'')||/^data:application\/pdf/i.test(source);
+   if(pdf&&!print){
+    const raw=window.GESTAO_STORAGE_REF?.(source)?await window.GESTAO_STORAGE_BLOB(source):await (await fetch(source)).blob();
+    if(!raw.size||!(await raw.slice(0,1024).text()).includes('%PDF-'))throw Error('PDF inválido.');
+    return {blob:raw.slice(0,raw.size,'application/pdf')};
+   }
+   if(print&&ready?.canvas){
+    const c=document.createElement('canvas');c.width=1240;c.height=1754;
+    const g=c.getContext('2d'),img=ready.canvas;
+    g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+    const scale=Math.min(1170/img.width,1684/img.height),w=img.width*scale,h=img.height*scale;
+    g.drawImage(img,(1240-w)/2,(1754-h)/2,w,h);
+    return {pages:[c]};
+   }
+   const doc=await materialPdfAnimalAttachment({...file,url:source});
+   const images=await materialPdfPages(doc,false);
+   if(!print)return {blob:pointA4Pdf(images)};
+   return {pages:await Promise.all(images.map(async src=>{const img=new Image();img.src=src;await img.decode();return img;}))};
+  };
+  const {blob,pages}=await Promise.race([prepare(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tempo esgotado. Abra a visualização e tente novamente.')),18000);})]);
+  if(!btn.isConnected)return;
+  const name=(file.nome||'Animal do Poder').replace(/\.[^.]+$/,'')+'.pdf';
+  if(blob){
+   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),120000);
+   if(/iPhone|iPad|iPod/i.test(navigator.userAgent)||navigator.maxTouchPoints>1){
+    const share=document.createElement('button');share.type='button';share.textContent='Salvar em Arquivos ou compartilhar';
+    const f=new File([blob],name,{type:'application/pdf'});
+    if(navigator.canShare?.({files:[f]})){
+     share.onclick=async()=>{try{await navigator.share({files:[f]});}catch(e){if(e.name!=='AbortError')alert('Use Baixar PDF para salvar.');}};
+     btn.animalShare?.remove();btn.after(share);btn.animalShare=share;setTimeout(()=>share.remove(),120000);
+    }
+   }
+   return;
+  }
+  document.getElementById('animal-print-sheet')?.remove();
+  const sheet=document.createElement('div');sheet.id='animal-print-sheet';
+  const style=document.createElement('style');
+  style.textContent=`#animal-print-sheet{position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#eee}
+  #animal-print-sheet header{display:flex;position:sticky;top:0;gap:8px;padding:12px;background:white}
+  #animal-print-sheet .animal-page{display:block;width:min(100%,210mm);height:auto;margin:0 auto}
+  @page{size:A4 portrait;margin:0}
+  @media print{html,body{margin:0!important;padding:0!important;height:auto!important;overflow:visible!important;background:white!important}
+  body>*:not(#animal-print-sheet),#animal-print-sheet header{display:none!important}
+  #animal-print-sheet{position:static;overflow:visible;background:white}
+  #animal-print-sheet .animal-page{width:209mm;height:295.6mm;max-width:none;break-after:page}
+  #animal-print-sheet .animal-page:last-child{break-after:auto}}`;
+  const bar=document.createElement('header');
+  for(const [title,fn] of [['Imprimir A4',()=>window.print()],['Voltar',()=>{sheet.remove();btn.focus();}]]){
+   const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=fn;bar.append(b);
+  }
+  sheet.append(style,bar);for(const page of pages){page.className='animal-page';sheet.append(page);}
+  document.body.append(sheet);window.print();
+ }catch(e){alert('Animal do Poder — '+e.message);}
+ finally{clearTimeout(timer);btn.disabled=false;btn.textContent=label;}
+}
 function animalArtFile(file){
  return !!file&&typeof file.url==='string'&&(/\.(pdf|jpeg|jpg|png|gif|webp|bmp|avif)$/i.test(String(file.nome||''))||/^data:(?:application\/pdf|image\/(?:jpeg|jpg|png|gif|webp|bmp|avif));base64,/i.test(file.url))&&(window.GESTAO_STORAGE_REF?.(file.url)||/^data:[a-z0-9.+\/-]+;base64,[A-Za-z0-9+/=]+$/i.test(file.url));
 }
@@ -1387,8 +1456,8 @@ async function materialPdfRun(btn,memberDocument=null){
  }catch(e){if(preview&&!preview.closed)preview.close();alert('Não foi possível gerar o PDF: '+e.message);}
  finally{btn.disabled=false;btn.textContent=original;}
 }
-window.GESTAO_MEMBER_PDF=Object.freeze({run:(btn,build)=>materialPdfRun(btn,build),rich:materialPdfRich,parts:materialPdfParts,attachment:materialPdfAttachment,animalAttachment:materialPdfAnimalAttachment,isAnimalArt:animalArtFile});
-document.addEventListener('click',e=>{const btn=e.target.closest?.('[data-material-pdf]');if(btn){e.preventDefault();materialPdfRun(btn);}});
+window.GESTAO_MEMBER_PDF=Object.freeze({animalOutput,run:(btn,build)=>materialPdfRun(btn,build),rich:materialPdfRich,parts:materialPdfParts,attachment:materialPdfAttachment,animalAttachment:materialPdfAnimalAttachment,isAnimalArt:animalArtFile});
+document.addEventListener('click',e=>{const btn=e.target.closest?.('[data-material-pdf]');if(btn){e.preventDefault();if(current==='📋 Prontuário das camarinhas'){const a=btn.closest('.debt-attachment-preview')?.querySelector('[data-save-attachment]');const file={nome:a?.download,url:a?.getAttribute('href')};if(animalArtFile(file))return animalOutput(btn,file);}materialPdfRun(btn);}});
 
 function pointA4Pdf(images){
  const chunks=[],offsets=[0];let bytes=0;
@@ -2120,11 +2189,14 @@ async function gestaoRenderPdf(viewer,url){
    const page=await doc.getPage(pageNumber);if(disposed)return;
    const natural=page.getViewport({scale:1});
    const viewport=page.getViewport({scale:Math.max(100,area.clientWidth||viewer.clientWidth||280)/natural.width*zoom});
-   const pixel=Math.min(window.devicePixelRatio||1,2,Math.sqrt(12000000/(viewport.width*viewport.height)));
+   const art=animalViews.get(viewer);
+   if(art)art.canvas=null;
+   const pixel=art&&doc.numPages===1?Math.min(1600/viewport.width,2263/viewport.height):Math.min(window.devicePixelRatio||1,2,Math.sqrt(12000000/(viewport.width*viewport.height)));
    canvas.width=Math.max(1,Math.floor(viewport.width*pixel));canvas.height=Math.max(1,Math.floor(viewport.height*pixel));
    canvas.style.width=viewport.width+'px';canvas.style.height=viewport.height+'px';
    await page.render({canvasContext:canvas.getContext('2d'),viewport,transform:[pixel,0,0,pixel,0,0]}).promise;
    page.cleanup();if(disposed)return;
+   if(art&&doc.numPages===1)art.canvas=canvas;
    status.textContent='Página '+pageNumber+' de '+doc.numPages;jump.value=String(pageNumber);area.scrollTop=0;
   }catch(e){if(!disposed)status.textContent='Erro ao ler página '+pageNumber+': '+e.message;}
   finally{busy=false;controls();}
@@ -2219,6 +2291,7 @@ document.addEventListener('click',async event=>{
    if(!viewer.hasChildNodes())viewer.textContent='O documento não contém conteúdo visualizável.';
    if(result.messages?.length){const note=document.createElement('p');note.className='muted';note.textContent='Alguns elementos do Word podem ter formatação diferente. O arquivo original permanece disponível.';viewer.append(note);}
   }else if(/\.pdf$/i.test(name)||/^data:application\/pdf/i.test(url)){
+   if(current==='📋 Prontuário das camarinhas')animalViews.set(viewer,{source:link.getAttribute('href'),url});
    await gestaoRenderPdf(viewer,url);
   }else if(/^data:image\//i.test(url)){
    viewer.textContent='';const img=document.createElement('img');img.src=url;img.alt=name;img.style.maxWidth='100%';viewer.append(img);
@@ -3784,7 +3857,7 @@ function compactGeneralRecords(){
  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
  for(const file of files.filter(animalArtFile)){
    if(files.length>1){const name=document.createElement('strong');name.textContent=file.nome||'Animal do Poder';name.style.flexBasis='100%';actions.append(name);}
-   for(const [action,label] of [['download','⬇️ Baixar PDF'],['print','🖨️ Imprimir imagem A4']]){const btn=document.createElement('button');btn.type='button';btn.dataset.mediumPdf=action;btn.textContent=label;btn.onclick=()=>materialPdfRun(btn,()=>materialPdfAnimalAttachment(file));actions.append(btn);}
+   for(const [action,label] of [['download','⬇️ Baixar PDF'],['print','🖨️ Imprimir imagem A4']]){const btn=document.createElement('button');btn.type='button';btn.dataset.mediumPdf=action;btn.textContent=label;btn.onclick=()=>animalOutput(btn,file);actions.append(btn);}
   }
  detail.append(actions);
  }
@@ -4738,7 +4811,7 @@ function mountMemberMonthAgenda(target,accountId,readEntries,openDaily,newPerson
   return {heading:title.replace(/^\S+\s/,''),parts};
  }
  function memberPdfAttachmentButtons(host,file,animalArt=false){
-   if(animalArt&&window.GESTAO_MEMBER_PDF?.isAnimalArt(file)){memberPdfButtons(host,api=>api.animalAttachment(file),true);return;}
+   if(animalArt&&window.GESTAO_MEMBER_PDF?.isAnimalArt(file)){const buttons=memberPdfButtons(host,api=>api.animalAttachment(file),true);for(const btn of buttons.children)btn.onclick=()=>window.GESTAO_MEMBER_PDF.animalOutput(btn,file);return;}
   if(!file||!/\.(html?|xhtml|docx|pdf|txt|csv|md|json|jpeg|jpg|png|gif|webp|bmp|avif)$/i.test(String(file.nome||'')))return;
   if(!(window.GESTAO_STORAGE_REF?.(file.url)||/^data:[a-z0-9.+\/-]+;base64,[A-Za-z0-9+/=]+$/i.test(String(file.url||''))))return;
   memberPdfButtons(host,api=>api.attachment({getAttribute:name=>name==='download'?file.nome:name==='href'?file.url:null}));
