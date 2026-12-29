@@ -1290,6 +1290,15 @@ async function materialPdfAttachment(link){
  if(!parts.length)throw Error('O documento não tem conteúdo legível.');
  return {heading,parts};
 }
+function animalArtFile(file){
+ return !!file&&typeof file.url==='string'&&(/\.(pdf|jpeg|jpg|png|gif|webp|bmp|avif)$/i.test(String(file.nome||''))||/^data:(?:application\/pdf|image\/(?:jpeg|jpg|png|gif|webp|bmp|avif));base64,/i.test(file.url))&&(window.GESTAO_STORAGE_REF?.(file.url)||/^data:[a-z0-9.+\/-]+;base64,[A-Za-z0-9+/=]+$/i.test(file.url));
+}
+async function materialPdfAnimalAttachment(file){
+ if(!animalArtFile(file))throw Error('Selecione um PDF ou uma imagem do Animal do Poder.');
+ const doc=await materialPdfAttachment({getAttribute:key=>key==='download'?(file.nome||'Animal do Poder'):key==='href'?file.url:null});
+ if(!doc.pdf&&!(doc.parts?.length===1&&doc.parts[0].image))throw Error('O anexo não é uma imagem ou um PDF válido.');
+ return {...doc,animalArt:true};
+}
 async function materialPdfImage(src){
  if(window.GESTAO_STORAGE_REF?.(src))src=await window.GESTAO_STORAGE_OPEN(src);
  if(!/^data:image\/(?:png|jpeg|jpg|gif|webp|bmp|avif);base64,/i.test(src)&&!/^blob:/i.test(src))throw Error('Imagem não incorporada');
@@ -1304,7 +1313,7 @@ async function materialPdfPages(doc,draft){
  g.font='bold 36px Arial';g.fillText(doc.heading,M,M);let y=M+70;g.font=size+'px Arial';for(const group of lines){for(const line of group){g.fillText(line,M,y);y+=step;}y+=size*.45;}
  return [c.toDataURL('image/jpeg',draft?.68:.92)];
  }
- const W=1240,H=1754,M=88,B=H-105,WIDTH=W-2*M,pages=[];
+ const W=1240,H=1754,M=doc.animalArt?35:88,B=H-(doc.animalArt?35:105),WIDTH=W-2*M,pages=[];
  let c,g,y;
  function page(){c=document.createElement('canvas');c.width=W;c.height=H;g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#000';g.textBaseline='top';y=M;pages.push(c);}
  function ensure(height){if(y+height>B)page();}
@@ -1331,7 +1340,12 @@ async function materialPdfPages(doc,draft){
   if(!gestaoPdfModule)gestaoPdfModule=import(root+'pdf.mjs').catch(e=>{gestaoPdfModule=null;throw e;});
   const lib=await gestaoPdfModule;lib.GlobalWorkerOptions.workerSrc=root+'pdf.worker.mjs';
   const task=lib.getDocument({data:doc.pdf,isEvalSupported:false});
-  try{const pdf=await task.promise;for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const normal=p.getViewport({scale:1});const v=p.getViewport({scale:Math.min(WIDTH/normal.width,(B-M)/normal.height)});page();await p.render({canvasContext:g,viewport:v,transform:[1,0,0,1,(W-v.width)/2,M]}).promise;p.cleanup();}}finally{await task.destroy();}
+  try{const pdf=await task.promise;for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const normal=p.getViewport({scale:1});const v=p.getViewport({scale:Math.min(WIDTH/normal.width,(B-M)/normal.height)});page();await p.render({canvasContext:g,viewport:v,transform:[1,0,0,1,(W-v.width)/2,doc.animalArt?(H-v.height)/2:M]}).promise;p.cleanup();}}finally{await task.destroy();}
+ }else if(doc.animalArt){
+  const img=await materialPdfImage(doc.parts[0].image);page();
+  const scale=Math.min(WIDTH/img.naturalWidth,(H-2*M)/img.naturalHeight);
+  const dw=img.naturalWidth*scale,dh=img.naturalHeight*scale;
+  g.drawImage(img,(W-dw)/2,(H-dh)/2,dw,dh);
  }else{
   page();write(doc.heading,true);
   for(const part of doc.parts){
@@ -1340,7 +1354,8 @@ async function materialPdfPages(doc,draft){
   }
  }
  return pages.map((canvas,i)=>{
-  const ctx=canvas.getContext('2d');ctx.font='22px Arial';ctx.fillStyle='#000';ctx.textAlign='right';ctx.fillText((i+1)+' / '+pages.length,W-M,H-55);
+  if(doc.animalArt)return canvas.toDataURL('image/jpeg',.96);
+   const ctx=canvas.getContext('2d');ctx.font='22px Arial';ctx.fillStyle='#000';ctx.textAlign='right';ctx.fillText((i+1)+' / '+pages.length,W-M,H-55);
   if(draft){const im=ctx.getImageData(0,0,W,H),a=im.data;for(let k=0;k<a.length;k+=4){const v=Math.round(.299*a[k]+.587*a[k+1]+.114*a[k+2]);a[k]=a[k+1]=a[k+2]=v;}ctx.putImageData(im,0,0);}
   return canvas.toDataURL('image/jpeg',draft ? .68 : .92);
  });
@@ -1356,7 +1371,7 @@ async function materialPdfRun(btn,memberDocument=null){
  try{
   const link=attachment?btn.closest('.debt-attachment-preview')?.querySelector('[data-save-attachment]'):null;
   if(!memberDocument&&attachment&&!link)throw Error('Anexo não encontrado.');
-  const doc=memberDocument?await memberDocument():attachment?await materialPdfAttachment(link):materialPdfSection();
+  const doc=memberDocument?await memberDocument():attachment?(current==='📋 Prontuário das camarinhas'&&animalArtFile({nome:link.getAttribute('download'),url:link.getAttribute('href')})?await materialPdfAnimalAttachment({nome:link.getAttribute('download'),url:link.getAttribute('href')}):await materialPdfAttachment(link)):materialPdfSection();
   const images=await materialPdfPages(doc,draft);
   const blob=pointA4Pdf(images),url=URL.createObjectURL(blob),filename=(doc.heading.replace(/[\\/:*?"<>|]/g,'_').slice(0,100)||'Documento')+'_A4.pdf';
   if(!preview){const a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),120000);return;}
@@ -1365,14 +1380,14 @@ async function materialPdfRun(btn,memberDocument=null){
   const print=pd.createElement('button');print.textContent='Imprimir A4';print.onclick=()=>preview.print();bar.append(print);
   addPointPreviewClose(preview,bar);
   if(typeof navigator.canShare==='function'){const file=new File([blob],filename,{type:blob.type});if(navigator.canShare({files:[file]})){const share=pd.createElement('button');share.textContent='Salvar em Arquivos';share.onclick=()=>navigator.share({files:[file]}).catch(()=>{});bar.append(share);}}
-  if(draft){const hint=pd.createElement('span');hint.textContent='Para maior economia, selecione Rascunho/Rápido na impressora, se disponível.';bar.append(hint);}
+  if(draft&&!doc.animalArt){const hint=pd.createElement('span');hint.textContent='Para maior economia, selecione Rascunho/Rápido na impressora, se disponível.';bar.append(hint);}
   const loads=images.map(src=>new Promise((resolve,reject)=>{const img=pd.createElement('img');img.className='material-page';img.onload=resolve;img.onerror=reject;img.src=src;pd.body.append(img);}));
   await Promise.all(loads);if(draft&&!preview.closed){preview.focus();preview.print();}
   preview.addEventListener('pagehide',()=>URL.revokeObjectURL(url),{once:true});
  }catch(e){if(preview&&!preview.closed)preview.close();alert('Não foi possível gerar o PDF: '+e.message);}
  finally{btn.disabled=false;btn.textContent=original;}
 }
-window.GESTAO_MEMBER_PDF=Object.freeze({run:(btn,build)=>materialPdfRun(btn,build),rich:materialPdfRich,parts:materialPdfParts,attachment:materialPdfAttachment});
+window.GESTAO_MEMBER_PDF=Object.freeze({run:(btn,build)=>materialPdfRun(btn,build),rich:materialPdfRich,parts:materialPdfParts,attachment:materialPdfAttachment,animalAttachment:materialPdfAnimalAttachment,isAnimalArt:animalArtFile});
 document.addEventListener('click',e=>{const btn=e.target.closest?.('[data-material-pdf]');if(btn){e.preventDefault();materialPdfRun(btn);}});
 
 function pointA4Pdf(images){
@@ -3767,7 +3782,10 @@ function compactGeneralRecords(){
  };const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';const addSurgery=document.createElement('button');addSurgery.type='button';addSurgery.textContent='+ Nova cirurgia';addSurgery.onclick=()=>detail.querySelector('.cura-history-panel')?.openSurgery?.();actions.append(next,addSurgery);detail.insertBefore(actions,detail.querySelector('.cura-history-panel'));}}
  if(tab==='📋 Prontuário das camarinhas'){
  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
- for(const [action,label] of [['download','⬇️ Baixar PDF'],['print','🖨️ Imprimir rascunho rápido']]){const btn=document.createElement('button');btn.type='button';btn.dataset.mediumPdf=action;btn.textContent=label;btn.onclick=()=>materialPdfRun(btn,()=>({heading:'Animal do Poder',singlePage:true,parts:[{text:'Nome do médium: '+(row.medium||'')},{text:'Anexos: '+files.length},...files.map(f=>({text:f.nome||'Arquivo'}))]}));actions.append(btn);}
+ for(const file of files.filter(animalArtFile)){
+   if(files.length>1){const name=document.createElement('strong');name.textContent=file.nome||'Animal do Poder';name.style.flexBasis='100%';actions.append(name);}
+   for(const [action,label] of [['download','⬇️ Baixar PDF'],['print','🖨️ Imprimir imagem A4']]){const btn=document.createElement('button');btn.type='button';btn.dataset.mediumPdf=action;btn.textContent=label;btn.onclick=()=>materialPdfRun(btn,()=>materialPdfAnimalAttachment(file));actions.append(btn);}
+  }
  detail.append(actions);
  }
  if(cura&&files.length){const attachments=document.createElement('div');attachments.innerHTML=debtAttachmentLinks(files);detail.append(attachments);}
@@ -4697,16 +4715,15 @@ function mountMemberMonthAgenda(target,accountId,readEntries,openDaily,newPerson
  // Exportação apenas dos dados já autorizados e entregues à sessão do médium.
  const memberPdfRecordKeys=new Set(['etica','perguntasRespostas','historiaCigana','filosofia','coresVelas','atabaque','ambientesEnergeticos','defesaPsiquica','pontosGuardioes','pontosOrixas','axes','axesOrixas','axesSemana','trocasArrancaToco','curaProntuarios','prontuariosCamarinhas']);
  const memberPdfAttachmentKeys=new Set([...memberPdfRecordKeys,'estudos','linhasTrabalho','historia','escalaMesaExu']);
- function memberPdfButtons(host,build){
+ function memberPdfButtons(host,build,animalArt=false){
   const actions=document.createElement('div');actions.className='mp-pdf-actions';actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:12px 0';
   for(const [action,label] of [['download','⬇️ Baixar PDF'],['print','🖨️ Imprimir rascunho rápido']]){
-   const btn=document.createElement('button');btn.type='button';btn.dataset.mediumPdf=action;btn.textContent=label;btn.style.cssText='min-height:44px;white-space:normal;margin:0';
+   const btn=document.createElement('button');btn.type='button';btn.dataset.mediumPdf=action;btn.textContent=animalArt&&action==='print'?'🖨️ Imprimir imagem A4':label;btn.style.cssText='min-height:44px;white-space:normal;margin:0';
    btn.onclick=()=>{if(!host.isConnected)return;const api=window.GESTAO_MEMBER_PDF;if(!api){alert('Atualize o aplicativo para gerar o PDF.');return;}void api.run(btn,()=>build(api));};actions.append(btn);
   }
   host.append(actions);return actions;
  }
  function memberPdfRecord(title,row,cols,api){
-  if(title==='📋 Animal do Poder'){const files=Array.isArray(row.anexos)?row.anexos:[];return {heading:'Animal do Poder',singlePage:true,parts:[{text:'Nome do médium: '+(row.medium||'')},{text:'Anexos: '+files.length},...files.map(f=>({text:f.nome||'Arquivo'}))]};}
   const parts=[];
   for(const [key,label,type] of cols){
    const value=row[key];if(value==null||value===''||type==='link'||type==='attachments')continue;
@@ -4720,7 +4737,8 @@ function mountMemberMonthAgenda(target,accountId,readEntries,openDaily,newPerson
   if(!parts.length)throw Error('Nenhum conteúdo liberado para exportar.');
   return {heading:title.replace(/^\S+\s/,''),parts};
  }
- function memberPdfAttachmentButtons(host,file){
+ function memberPdfAttachmentButtons(host,file,animalArt=false){
+   if(animalArt&&window.GESTAO_MEMBER_PDF?.isAnimalArt(file)){memberPdfButtons(host,api=>api.animalAttachment(file),true);return;}
   if(!file||!/\.(html?|xhtml|docx|pdf|txt|csv|md|json|jpeg|jpg|png|gif|webp|bmp|avif)$/i.test(String(file.nome||'')))return;
   if(!(window.GESTAO_STORAGE_REF?.(file.url)||/^data:[a-z0-9.+\/-]+;base64,[A-Za-z0-9+/=]+$/i.test(String(file.url||''))))return;
   memberPdfButtons(host,api=>api.attachment({getAttribute:name=>name==='download'?file.nome:name==='href'?file.url:null}));
@@ -5182,14 +5200,14 @@ const value=row[key];if(value===undefined||value===null||value==='')continue;
 if(type==='link'){
 try{const url=new URL(String(value));if(!['https:','http:'].includes(url.protocol))continue;const link=document.createElement('a');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';const isVideo=/v[ií]deo/i.test(String(row.tipo||''));const isDriveFolder=url.hostname==='drive.google.com'&&/^\/drive\/(?:u\/\d+\/)?folders\/[\w-]+\/?$/.test(url.pathname);const isDriveFile=url.hostname==='drive.google.com'&&/^\/file\/d\/[\w-]+/.test(url.pathname);if(isVideo&&isDriveFile){link.href='https://drive.google.com/file/d/'+url.pathname.split('/')[3]+'/preview';}link.textContent=isVideo?'▶ Assistir videoaulas online':label;link.className='study-watch';card.append(link);if(isVideo&&isDriveFolder){const note=document.createElement('p');note.className='muted';note.textContent='Escolha um vídeo na pasta do Google Drive e toque em reproduzir. Não é necessário baixar. O acesso depende das permissões da pasta.';card.append(note);}}catch{}
 }else if(type==='attachments'){
-for(const file of Array.isArray(value)?value:[]){if(file&&(window.GESTAO_STORAGE_REF?.(file.url)||(/^data:[a-z0-9.+\/-]+;base64,[A-Za-z0-9+/=]+$/i.test(String(file.url||''))&&/\.(pdf|docx|html?|xhtml|txt|md|csv|json|xlsx|xls|mp4|mov|m4v|webm|ogv)$/i.test(String(file.nome||''))))){const wrap=document.createElement('div');wrap.className='debt-attachment-preview';const name=file.nome||'Arquivo';const strong=document.createElement('strong');strong.textContent=name;const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:8px 0';const btn=document.createElement('button');btn.type='button';btn.dataset.previewInline='';btn.textContent=/\.(mp4|mov|m4v|webm|ogv)$/i.test(name)?'▶ Assistir vídeo':'📖 Abrir e ler sem baixar';const link=document.createElement('a');link.href=file.url;link.download=name;link.dataset.saveAttachment='';link.textContent='Baixar original';link.className='study-watch';actions.append(btn,link);wrap.append(strong,actions);if(memberPdfAttachmentKeys.has(panelKey))memberPdfAttachmentButtons(wrap,file);card.append(wrap);continue;}if(!file||!/^data:[a-z0-9.+\/-]+;base64,[A-Za-z0-9+/=]+$/i.test(String(file.url||'')))continue;const wrap=document.createElement('div');if(/^data:image\/(jpeg|jpg|png|gif|webp|avif|bmp);base64,/i.test(file.url)){const img=document.createElement('img');img.src=file.url;img.alt=file.nome||'Foto do comunicado';img.loading='lazy';img.style.cssText='display:block;max-width:100%;max-height:600px;object-fit:contain;margin:12px auto';wrap.append(img);}if(/^data:application\/pdf;base64,/i.test(file.url)){const button=document.createElement('button');button.type='button';button.className='study-watch';button.textContent='Visualizar PDF: '+(file.nome||'Arquivo');const viewer=document.createElement('div');viewer.hidden=true;wrap.append(button,viewer);button.onclick=async()=>{if(!viewer.hidden){viewer.hidden=true;button.textContent='Visualizar PDF: '+(file.nome||'Arquivo');return;}viewer.hidden=false;button.textContent='Fechar PDF';if(viewer.dataset.ready)return;viewer.textContent='Carregando PDF…';try{const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';const bytes=Uint8Array.from(atob(file.url.split(',')[1]),c=>c.charCodeAt(0));const pdf=await pdfjs.getDocument({data:bytes,isEvalSupported:false}).promise;viewer.replaceChildren();for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n);const base=page.getViewport({scale:1});const vp=page.getViewport({scale:Math.min(2,Math.max(1,(viewer.clientWidth||320)/base.width*2))});const canvas=document.createElement('canvas');canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);canvas.style.cssText='display:block;width:100%;height:auto;margin:10px auto;background:white';viewer.append(canvas);await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;}viewer.dataset.ready='1';}catch(e){viewer.textContent='Não foi possível visualizar o PDF. Feche e tente novamente.';}};}else{const link=document.createElement('a');link.href=file.url;link.download=file.nome||'Arquivo';link.textContent='Baixar: '+(file.nome||'Arquivo');link.className='study-watch';wrap.append(link);}if(memberPdfAttachmentKeys.has(panelKey))memberPdfAttachmentButtons(wrap,file);card.append(wrap);}
+for(const file of Array.isArray(value)?value:[]){if(file&&(window.GESTAO_STORAGE_REF?.(file.url)||(/^data:[a-z0-9.+\/-]+;base64,[A-Za-z0-9+/=]+$/i.test(String(file.url||''))&&/\.(pdf|docx|html?|xhtml|txt|md|csv|json|xlsx|xls|mp4|mov|m4v|webm|ogv)$/i.test(String(file.nome||''))))){const wrap=document.createElement('div');wrap.className='debt-attachment-preview';const name=file.nome||'Arquivo';const strong=document.createElement('strong');strong.textContent=name;const actions=document.createElement('div');actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:8px 0';const btn=document.createElement('button');btn.type='button';btn.dataset.previewInline='';btn.textContent=/\.(mp4|mov|m4v|webm|ogv)$/i.test(name)?'▶ Assistir vídeo':'📖 Abrir e ler sem baixar';const link=document.createElement('a');link.href=file.url;link.download=name;link.dataset.saveAttachment='';link.textContent='Baixar original';link.className='study-watch';actions.append(btn,link);wrap.append(strong,actions);if(memberPdfAttachmentKeys.has(panelKey))memberPdfAttachmentButtons(wrap,file,panelKey==='prontuariosCamarinhas');card.append(wrap);continue;}if(!file||!/^data:[a-z0-9.+\/-]+;base64,[A-Za-z0-9+/=]+$/i.test(String(file.url||'')))continue;const wrap=document.createElement('div');if(/^data:image\/(jpeg|jpg|png|gif|webp|avif|bmp);base64,/i.test(file.url)){const img=document.createElement('img');img.src=file.url;img.alt=file.nome||'Foto do comunicado';img.loading='lazy';img.style.cssText='display:block;max-width:100%;max-height:600px;object-fit:contain;margin:12px auto';wrap.append(img);}if(/^data:application\/pdf;base64,/i.test(file.url)){const button=document.createElement('button');button.type='button';button.className='study-watch';button.textContent='Visualizar PDF: '+(file.nome||'Arquivo');const viewer=document.createElement('div');viewer.hidden=true;wrap.append(button,viewer);button.onclick=async()=>{if(!viewer.hidden){viewer.hidden=true;button.textContent='Visualizar PDF: '+(file.nome||'Arquivo');return;}viewer.hidden=false;button.textContent='Fechar PDF';if(viewer.dataset.ready)return;viewer.textContent='Carregando PDF…';try{const pdfjs=await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';const bytes=Uint8Array.from(atob(file.url.split(',')[1]),c=>c.charCodeAt(0));const pdf=await pdfjs.getDocument({data:bytes,isEvalSupported:false}).promise;viewer.replaceChildren();for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n);const base=page.getViewport({scale:1});const vp=page.getViewport({scale:Math.min(2,Math.max(1,(viewer.clientWidth||320)/base.width*2))});const canvas=document.createElement('canvas');canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);canvas.style.cssText='display:block;width:100%;height:auto;margin:10px auto;background:white';viewer.append(canvas);await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;}viewer.dataset.ready='1';}catch(e){viewer.textContent='Não foi possível visualizar o PDF. Feche e tente novamente.';}};}else{const link=document.createElement('a');link.href=file.url;link.download=file.nome||'Arquivo';link.textContent='Baixar: '+(file.nome||'Arquivo');link.className='study-watch';wrap.append(link);}if(memberPdfAttachmentKeys.has(panelKey))memberPdfAttachmentButtons(wrap,file,panelKey==='prontuariosCamarinhas');card.append(wrap);}
 }else if(type==='image'){
 const valueString=String(value);let allowed=window.GESTAO_STORAGE_REF?.(valueString)||/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(valueString);
 try{allowed=allowed||new URL(valueString).protocol==='https:'}catch{}
 if(allowed){const img=document.createElement('img');img.src=valueString;img.alt=label+' — '+(row.guardiao||row.orixa||'ponto riscado');img.loading='lazy';img.style.cssText='display:block;max-width:100%;max-height:650px;object-fit:contain;margin:12px auto';card.append(img)}
 }else if(key==='texto'&&typeof value==='string'&&value.startsWith(window.gestaoRichPrefix||'GESTAO-RICH-1:')){const rich=document.createElement('div');rich.style.cssText='overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.6';rich.innerHTML=window.gestaoRichClean(value.slice('GESTAO-RICH-1:'.length));card.append(rich);}else {addLine(card,label,value);if(label==='Nome do axé')card.lastElementChild?.classList.add('axe-name-highlight');}
 }
-if(!isCura&&memberPdfRecordKeys.has(panelKey)&&cols.some(([k,,t])=>t!=='attachments'&&t!=='link'&&row[k]!=null&&row[k]!==''))memberPdfButtons(card,api=>memberPdfRecord(title,row,cols,api));
+if(!isCura&&panelKey!=='prontuariosCamarinhas'&&memberPdfRecordKeys.has(panelKey)&&cols.some(([k,,t])=>t!=='attachments'&&t!=='link'&&row[k]!=null&&row[k]!==''))memberPdfButtons(card,api=>memberPdfRecord(title,row,cols,api));
 target.append(studyItem);
 }
 if(panelKey==='compras'&&records.length)memberPdfButtons(target,()=>({heading:'Compras do templo',parts:records.map(r=>({text:(r.quantidade||'1')+' — '+(r.item||'Material')+' — '+(r.status||'Pendente')}))}));
