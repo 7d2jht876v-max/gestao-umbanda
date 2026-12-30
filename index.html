@@ -2732,6 +2732,7 @@ function renderCaixaDia(){
  const total=(lista,tipo)=>lista.reduce((s,r)=>s+(r.tipo===tipo?r.centavos:0),0);
  const entradasAcum=total(historico,'Entrada'),saidasAcum=total(historico,'Saída');
  const entrada=total(rows,'Entrada'),saida=total(rows,'Saída');
+ const saldoCentavos=Math.round(entradasAcum*100)-Math.round(saidasAcum*100);
  const root=document.createElement('div');
  root.className='card';root.id='caixa-dia';
  $('view').replaceChildren(root);
@@ -2746,7 +2747,7 @@ function renderCaixaDia(){
  #caixa-dia .cd-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:8px;margin:14px 0}
  #caixa-dia .cd-box{padding:10px;border-radius:9px;font-size:14px;background:#e6f6ec;color:#146338}
  #caixa-dia .cd-box:nth-child(2){background:#fff0ec;color:#aa301f}
- #caixa-dia .cd-box:last-child{background:#e7f2ff;color:#17548c}
+ #caixa-dia .cd-box:last-child{background:${saldoCentavos<0?'#b91c1c':saldoCentavos>0?'#187344':'#17548c'};color:white}
  #caixa-dia .cd-box strong{display:block;font-size:18px;overflow-wrap:anywhere;margin-top:4px;color:inherit}
  #caixa-dia form{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#faf6ef;padding:12px;border-radius:12px;margin:0}
  #caixa-dia label{font-size:14px;color:#382519;margin:0}
@@ -2763,7 +2764,7 @@ function renderCaixaDia(){
  </style>
  <h2>Caixa diário</h2>
  <div class="cd-line"><button aria-label="Dia anterior" data-step="-1">‹</button><input type="date" required aria-label="Dia do caixa" value="${day}"><button aria-label="Próximo dia" data-step="1">›</button><button data-today>Hoje</button></div>
- <div class="cd-totals">${[['Entradas acumuladas',entradasAcum],['Saídas acumuladas',saidasAcum],['Saldo acumulado',entradasAcum-saidasAcum]].map(([k,v])=>'<div class="cd-box">'+k+'<strong>'+money(v)+'</strong></div>').join('')}</div>
+ <div class="cd-totals">${[['Entradas acumuladas',entradasAcum],['Saídas acumuladas',saidasAcum],['Saldo acumulado',saldoCentavos/100]].map(([k,v])=>'<div class="cd-box">'+k+'<strong>'+money(v)+'</strong></div>').join('')}</div>
  <form><label>Movimento<select name="tipo"><option>Entrada</option><option>Saída</option></select></label>
  <label>Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00" maxlength="16" required></label>
  <label class="cd-wide">Descrição<input name="descricao" maxlength="100" placeholder="Ex. Venda de velas ou conta de luz" required></label>
