@@ -1097,6 +1097,8 @@ configs['📦 Inventário São Jorge']=configs['📦 Inventário inicial'].map(f
 configs['📋 Trabalhos Templo']=[['nome','Nome do consulente'],['data','Data do trabalho','date'],['telefone','Telefone / WhatsApp','tel'],['responsavel','Responsável pelo trabalho'],['trabalho','Trabalho realizado','textarea'],['observacoes','Observações','textarea']];
 const fiscalRoutingTab='🧾 Por onde receber ou emitir NF';
 configs[fiscalRoutingTab]=[];
+const caixaDiaTab='💵 Caixa diário';
+configs[caixaDiaTab]=[];
 const sections=Object.keys(configs).filter(s=>s!=='📋 Inadimplências'&&s!==curaProjectKey);const financeTab=sections.indexOf('💰 Financeiro');sections.splice(financeTab>=0?financeTab+1:1,0,'📋 Inadimplências');
 const weeklyAxeTabIndex=sections.indexOf('📅 Axés da semana');if(weeklyAxeTabIndex>=0){const weeklyAxeTab=sections.splice(weeklyAxeTabIndex,1)[0];sections.splice(sections.indexOf('🌿 Axés orixás')+1,0,weeklyAxeTab);}
 const gameTabIndex=sections.indexOf('🔮 Jogo de tarô cigano e Búzios');
@@ -2720,6 +2722,119 @@ function renderFiscalRouting(){
  };
  root.hasUnsavedChanges=()=>dirty;
 }
+let caixaDiaSelecionado='';
+function renderCaixaDia(){
+ const tab=caixaDiaTab,now=new Date(),today=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+ const day=caixaDiaSelecionado||today, money=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+ const rows=(data[tab]||[]).filter(r=>r.dia===day&&!r.excluido).reverse();
+ const total=tipo=>rows.reduce((s,r)=>s+(r.tipo===tipo?r.centavos:0),0);
+ const entrada=total('Entrada'),saida=total('Saída');
+ const root=document.createElement('div');
+ root.className='card';root.id='caixa-dia';
+ $('view').replaceChildren(root);
+ root.innerHTML=`<style>
+ #caixa-dia{background:white;color:#201a16;padding:clamp(10px,3vw,22px);max-width:980px;margin:auto}
+ #caixa-dia *{box-sizing:border-box;min-width:0}
+ #caixa-dia h2{margin:0 0 14px;color:#72452e}
+ #caixa-dia .cd-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+ #caixa-dia button{width:auto;min-height:40px;padding:8px 11px;margin:0;border:0;background:#72452e;color:white;font-size:15px;border-radius:9px}
+ #caixa-dia input,#caixa-dia select{display:block;width:100%;background:white;color:#171717;border:1px solid #a79b92;padding:9px;border-radius:8px;font-size:16px;height:44px;margin:4px 0}
+ #caixa-dia input[type=date]{flex:1;width:120px;max-width:210px}
+ #caixa-dia .cd-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:8px;margin:14px 0}
+ #caixa-dia .cd-box{padding:10px;border-radius:9px;font-size:14px;background:#e6f6ec;color:#146338}
+ #caixa-dia .cd-box:nth-child(2){background:#fff0ec;color:#aa301f}
+ #caixa-dia .cd-box:last-child{background:#e7f2ff;color:#17548c}
+ #caixa-dia .cd-box strong{display:block;font-size:18px;overflow-wrap:anywhere;margin-top:4px;color:inherit}
+ #caixa-dia form{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#faf6ef;padding:12px;border-radius:12px;margin:0}
+ #caixa-dia label{font-size:14px;color:#382519;margin:0}
+ #caixa-dia .cd-wide{grid-column:1/-1}
+ #caixa-dia .cd-grid{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+ #caixa-dia h3{padding:9px 12px;color:white;border-radius:8px;font-size:16px;margin:16px 0 4px}
+ #caixa-dia .cd-item{padding:10px 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere;font-size:15px}
+ #caixa-dia .cd-item b{margin-left:auto}
+ #caixa-dia .cd-item button,#caixa-dia [data-cancel]{background:#f6f1eb;color:#693d24;margin-top:5px}
+ #caixa-dia .cd-ring{margin:14px auto;width:min(170px,90%);aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+ #caixa-dia .cd-ring span{background:white;border-radius:50%;width:65%;aspect-ratio:1;display:grid;place-items:center;font-weight:bold;font-size:13px}
+ @media(max-width:640px){#caixa-dia .cd-grid{display:block}#caixa-dia .cd-box:last-child{grid-column:1/-1}}
+ </style>
+ <h2>Caixa diário</h2>
+ <div class="cd-line"><button aria-label="Dia anterior" data-step="-1">‹</button><input type="date" required aria-label="Dia do caixa" value="${day}"><button aria-label="Próximo dia" data-step="1">›</button><button data-today>Hoje</button></div>
+ <div class="cd-totals">${[['Entradas',entrada],['Saídas',saida],['Saldo do dia',entrada-saida]].map(([k,v])=>'<div class="cd-box">'+k+'<strong>'+money(v)+'</strong></div>').join('')}</div>
+ <form><label>Movimento<select name="tipo"><option>Entrada</option><option>Saída</option></select></label>
+ <label>Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00" maxlength="16" required></label>
+ <label class="cd-wide">Descrição<input name="descricao" maxlength="100" placeholder="Ex. Venda de velas ou conta de luz" required></label>
+ <div class="cd-line cd-wide"><button type="submit">Salvar lançamento</button><button type="button" data-cancel hidden>Cancelar</button></div></form>
+ <div role="status" aria-live="polite"></div><div class="cd-grid"><div data-lists></div><div data-chart><h3 style="background:#72452e">Saídas por descrição</h3></div></div>`;
+ const q=s=>root.querySelector(s),form=q('form'),f=form.elements,picker=q('[type=date]'),status=q('[role=status]');
+ const locked=()=>document.documentElement.hasAttribute('data-gestao-read-only');
+ let dirty=false,editing=null;
+ root.hasUnsavedChanges=()=>dirty;
+ form.hidden=locked();if(form.hidden)form.style.display='none';
+ form.oninput=()=>{dirty=window.GESTAO_UNSAVED_FORM=true;q('[data-cancel]').hidden=false};
+ function go(date){
+  if(!date||pointAccessBusy||dirty&&!confirm('Descartar o lançamento não salvo?')){picker.value=day;return}
+  caixaDiaSelecionado=date;window.GESTAO_UNSAVED_FORM=false;renderCaixaDia();
+ }
+ picker.onchange=()=>go(picker.value);
+ q('[data-today]').onclick=()=>go(today);
+ root.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{picker.value=day;picker.stepUp(Number(b.dataset.step));go(picker.value)});
+ q('[data-cancel]').onclick=()=>{dirty=false;go(day)};
+ async function commit(row){
+  if(locked()||pointAccessBusy||current!==tab)return;
+  const before=data[tab]||[];
+  if(editing&&before.find(x=>x.id===editing.id)!==editing){status.textContent='O lançamento mudou. Abra o caixa novamente.';return}
+  pointAccessBusy=true;root.inert=true;status.textContent='Salvando…';
+  data[tab]=before.filter(x=>x.id!==row.id).concat(row);
+  try{save();await verifySavedRow(tab,row)}
+  catch(e){data[tab]=before;try{save();await window.GESTAO_STORAGE_FLUSH()}catch{}status.textContent='Gravação não confirmada. Confira a sincronização antes de repetir.';return}
+  finally{pointAccessBusy=false;root.inert=false}
+  dirty=false;go(day);$('caixa-dia').querySelector('[role=status]').textContent=row.excluido?'Lançamento excluído.':'Lançamento salvo.';
+ }
+ form.onsubmit=e=>{
+  e.preventDefault();
+  const value=f.valor.value.trim(),descricao=f.descricao.value.trim();
+  if(!descricao||! /^(?:\d{1,9}(?:[.,]\d{1,2})?|\d{1,3}(?:\.\d{3}){1,2}(?:,\d{1,2})?)$/.test(value)){status.textContent='Informe a descrição e um valor como 1.250,50.';return}
+  const centavos=Math.round(Number((/\.\d{3}/.test(value)?value.replaceAll('.',''):value).replace(',','.'))*100);
+  if(!centavos){status.textContent='O valor deve ser maior que zero.';return}
+  commit({id:editing?.id||crypto.randomUUID(),dia:day,tipo:f.tipo.value,descricao,centavos,updatedAt:new Date().toISOString()});
+ };
+ const groups=new Map();
+ for(const tipo of ['Entrada','Saída']){
+  const list=q('[data-lists]'),items=rows.filter(r=>r.tipo===tipo);
+  list.insertAdjacentHTML('beforeend','<h3 style="background:'+(tipo==='Entrada'?'#197345':'#b63724')+'">'+tipo+'s</h3>');
+  if(!items.length)list.append('Nenhuma '+tipo.toLowerCase()+' neste dia.');
+  for(const r of items){
+   if(tipo==='Saída')groups.set(r.descricao,(groups.get(r.descricao)||0)+r.centavos);
+   const item=document.createElement('div');item.className='cd-item';
+   item.innerHTML='<div class="cd-line"><span></span><b>'+money(r.centavos)+'</b></div>';
+   item.querySelector('span').textContent=r.descricao;
+   list.append(item);
+   if(locked())continue;
+   item.insertAdjacentHTML('beforeend','<button>Editar</button> <button style="color:#a2291d">Excluir</button>');
+   item.querySelector('button').onclick=()=>{
+    if(dirty&&!confirm('Descartar o lançamento não salvo?'))return;
+    editing=r;f.tipo.value=r.tipo;f.descricao.value=r.descricao;f.valor.value=(r.centavos/100).toFixed(2).replace('.',',');
+    q('[type=submit]').textContent='Salvar alterações';q('[data-cancel]').hidden=false;form.oninput();f.valor.focus();
+   };
+   item.lastElementChild.onclick=()=>{
+    if(dirty){status.textContent='Salve ou cancele a edição antes de excluir.';form.scrollIntoView();return}
+    if(confirm('Excluir '+r.descricao+' de '+money(r.centavos)+'?'))commit({...r,excluido:true,updatedAt:new Date().toISOString()});
+   };
+  }
+ }
+ const chart=q('[data-chart]');
+ if(!saida){chart.append('O gráfico aparece ao registrar uma saída.');return}
+ const ring=document.createElement('div');ring.className='cd-ring';ring.innerHTML='<span>'+money(saida)+'</span>';chart.append(ring);
+ let sum=0;const stops=[];
+ for(const [name,n] of [...groups].sort((a,b)=>b[1]-a[1])){
+  const color='hsl('+Math.round((210+137.5*stops.length)%360)+' 72% 46%)',start=sum;sum+=n;
+  stops.push(color+' '+start/saida*100+'% '+sum/saida*100+'%');
+  const line=document.createElement('div');line.className='cd-item cd-line';line.style.borderLeft='6px solid '+color;line.style.paddingLeft='8px';
+  line.append(name);const b=document.createElement('b');b.textContent=(n/saida).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:1});line.append(b);chart.append(line);
+ }
+ ring.style.background='conic-gradient('+stops.join(',')+')';
+}
+
 function render(){
 window.GESTAO_VENDAS_NF_ABERTO=['🛒 Venda Matriz','🛒 Venda São Jorge','🏪 Venda Filial','📦 Inventário inicial','📦 Inventário São Jorge','🛒 Venda NF','🧾 Entradas fiscais','🏭 Produção própria','📦 Produtos fiscais','🧪 Matérias-primas','📋 Fórmulas de produção','📋 Trabalhos Templo',fiscalRoutingTab].includes(current);
 if(current!=='📋 Prontuário sessão de cura')curaContinueNew=false;
@@ -2730,7 +2845,7 @@ const nav=$('nav');nav.classList.toggle('dashboard-home',home);
 document.documentElement.classList.toggle('gestao-dashboard-home',home);
 const available=sections.filter(s=>s!==sections[0]&&s!=='🏪 Venda Filial'&&s!=='🗓️ Mensalidades'&&s!=='🎥 Videoaulas'&&s!=='🕯️ Camarinhas'&&s!=='🤲 Doações'&&s!=='📖 O que é a Umbanda?');
 const groups=[
-['Vendas e NF',/^(?:📦 Inventário inicial|📦 Inventário São Jorge|📦 Produtos fiscais|🧾 Entradas fiscais|🛒 Venda Matriz|🛒 Venda São Jorge|🛒 Venda NF|🏪 Venda Filial|🧪 Matérias-primas|📋 Fórmulas de produção|🏭 Produção própria|📋 Trabalhos Templo|🧾 Por onde receber ou emitir NF)$/],
+['Vendas e NF',/^(?:📦 Inventário inicial|📦 Inventário São Jorge|📦 Produtos fiscais|🧾 Entradas fiscais|🛒 Venda Matriz|🛒 Venda São Jorge|🛒 Venda NF|🏪 Venda Filial|🧪 Matérias-primas|📋 Fórmulas de produção|🏭 Produção própria|📋 Trabalhos Templo|🧾 Por onde receber ou emitir NF|💵 Caixa diário)$/],
 ['Administração',/Médiuns|Ingresso de novos médiuns|cadastro de médiuns|Financeiro|Inadimplências|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas|Mural de eventos|Como chegar ao Templo Xangô|Documentos Templo Xangô/],
 ['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|Cor das velas|Características dos Orixás|Estudos|história do atabaque|Como jogar cartas|Ambientes energéticos|Defesa psíquica|Biblioteca|Linhas de Trabalho Templo Xangô/],
 ['Mapa astral e numerologia',/Mapa Astral e Numerologia/i],
@@ -2741,13 +2856,14 @@ const groups=[
 const xangoIcon='<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M28 8h8v50h-8z" fill="#e9b94e" stroke="#442616" stroke-width="2"/><path d="M30 14C19 5 7 9 4 25c8-5 17-4 26 3zM34 14C45 5 57 9 60 25c-8-5-17-4-26 3z" fill="#d9d9d9" stroke="#442616" stroke-width="2"/><path d="M28 31h8v5h-8z" fill="#b52625"/></svg>';
 const tile=s=>'<button type="button" data-tab="'+esc(s)+'" aria-current="'+(s===current)+'"><span class="dash-icon" aria-hidden="true">'+(s==='🌟 Orixás Templo Xangô'?xangoIcon:esc(sectionLabel(s).split(' ')[0]))+'</span><span>'+esc(sectionLabel(s).split(' ').slice(1).join(' '))+'</span></button>';
 const remaining=new Set(available.filter(s=>s!=='📦 Produtos fiscais'));
-nav.innerHTML=home?'<div class="dash-intro"><h2>Painel do administrador</h2><p>Escolha um módulo para acessar.</p></div>'+groups.map(([name,pattern])=>{const items=[...remaining].filter(s=>pattern.test(s));if(name==='Vendas e NF'){const fiscalOrder=['🛒 Venda NF','📋 Trabalhos Templo','🛒 Venda Matriz','🛒 Venda São Jorge','🏪 Venda Filial','📦 Inventário inicial','📦 Inventário São Jorge','🏭 Produção própria','📦 Produtos fiscais','🧪 Matérias-primas','📋 Fórmulas de produção','🧾 Entradas fiscais',fiscalRoutingTab];items.sort((a,b)=>fiscalOrder.indexOf(a)-fiscalOrder.indexOf(b));}if(name==='Camarinhas'){const idx=items.indexOf('📋 Prontuário das camarinhas');if(idx>=0)items.unshift(...items.splice(idx,1));}if(name==='Administração'){const ingresso=items.indexOf('📋 Ingresso de novos médiuns');if(ingresso>=0&&items.includes('👥 Médiuns')){const moved=items.splice(ingresso,1)[0];items.splice(items.indexOf('👥 Médiuns')+1,0,moved);}const docsIndex=items.indexOf('📁 Documentos Templo Xangô');if(docsIndex>=0&&items.includes('👥 Médiuns')){const docs=items.splice(docsIndex,1)[0];items.splice(items.indexOf('👥 Médiuns')+1,0,docs);}}items.forEach(s=>remaining.delete(s));return items.length?'<div class="dash-group"><h3>'+esc(name)+'</h3><div class="dash-grid">'+items.map(tile).join('')+'</div></div>':'';}).join(''):'<button class="dash-return" type="button" data-tab="'+esc(sections[0])+'">🏠 Voltar ao painel inicial</button>'+(materialPdfTabs.has(current)?materialPdfActions('section'):'')+'<span class="dash-current">'+esc(sectionLabel(current))+'</span>'+(current==='🤲 Doações'?'<button class="dash-return" id="finance-donations-back" type="button" data-tab="💰 Financeiro">↩ Voltar ao Financeiro</button>':'');
+nav.innerHTML=home?'<div class="dash-intro"><h2>Painel do administrador</h2><p>Escolha um módulo para acessar.</p></div>'+groups.map(([name,pattern])=>{const items=[...remaining].filter(s=>pattern.test(s));if(name==='Vendas e NF'){const fiscalOrder=['🛒 Venda NF','📋 Trabalhos Templo','🛒 Venda Matriz','🛒 Venda São Jorge','🏪 Venda Filial','📦 Inventário inicial','📦 Inventário São Jorge','🏭 Produção própria','📦 Produtos fiscais','🧪 Matérias-primas','📋 Fórmulas de produção','🧾 Entradas fiscais',fiscalRoutingTab,caixaDiaTab];items.sort((a,b)=>fiscalOrder.indexOf(a)-fiscalOrder.indexOf(b));}if(name==='Camarinhas'){const idx=items.indexOf('📋 Prontuário das camarinhas');if(idx>=0)items.unshift(...items.splice(idx,1));}if(name==='Administração'){const ingresso=items.indexOf('📋 Ingresso de novos médiuns');if(ingresso>=0&&items.includes('👥 Médiuns')){const moved=items.splice(ingresso,1)[0];items.splice(items.indexOf('👥 Médiuns')+1,0,moved);}const docsIndex=items.indexOf('📁 Documentos Templo Xangô');if(docsIndex>=0&&items.includes('👥 Médiuns')){const docs=items.splice(docsIndex,1)[0];items.splice(items.indexOf('👥 Médiuns')+1,0,docs);}}items.forEach(s=>remaining.delete(s));return items.length?'<div class="dash-group"><h3>'+esc(name)+'</h3><div class="dash-grid">'+items.map(tile).join('')+'</div></div>':'';}).join(''):'<button class="dash-return" type="button" data-tab="'+esc(sections[0])+'">🏠 Voltar ao painel inicial</button>'+(materialPdfTabs.has(current)?materialPdfActions('section'):'')+'<span class="dash-current">'+esc(sectionLabel(current))+'</span>'+(current==='🤲 Doações'?'<button class="dash-return" id="finance-donations-back" type="button" data-tab="💰 Financeiro">↩ Voltar ao Financeiro</button>':'');
 const existingGameHost=document.getElementById('baralho-integrado');
 if(existingGameHost)existingGameHost.hidden=current!=='🔮 Jogo de tarô cigano e Búzios';
 document.getElementById('ficha-radiestesia').hidden=current!=='📋 Prontuário consulente radiestesia';
 if(current==='📋 Prontuário consulente radiestesia'){$('view').replaceChildren();document.getElementById('ficha-radiestesia').scrollIntoView({behavior:'smooth',block:'start'});return;}
 
 if(current===mapaAstralTab){const host=$('view');host.innerHTML='<div class="card"><h2>Mapa Astral e Numerologia</h2><div id="gestao-astro-admin"></div></div>';window.GESTAO_MOUNT_ASTRO($('gestao-astro-admin'),'admin');return;}
+if(current===caixaDiaTab){renderCaixaDia();return;}
 if(current===fiscalRoutingTab){renderFiscalRouting();return;}
 if(current==='📦 Inventário inicial'||current==='📦 Inventário São Jorge'||current==='📋 Trabalhos Templo'){
 const isWork=current==='📋 Trabalhos Templo';
@@ -4343,7 +4459,7 @@ cell.replaceChildren(link);
 }
 }
 function summaryTasks(){const tasks=data['🧹 Tarefas'];if(!tasks.length)return '<p class="muted">Cadastre tarefas e responsáveis para visualizar o resumo.</p>';return '<ul>'+tasks.map(t=>'<li>'+esc(t.medium||'Sem responsável')+' — '+esc(t.tarefa||'Atividade')+' ('+esc(t.status||'Pendente')+')</li>').join('')+'</ul>'}
-$('nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){if(pointAccessBusy||$('save-entry')?.dataset.saving==='true'||debtAttachmentReading){alert('Aguarde a gravação ou preparação dos anexos terminar.');return;}if($('cura-project')?.hasUnsavedProject?.()&&!confirm('Sair sem salvar as alterações do projeto?'))return;if($('fiscal-routing')?.hasUnsavedChanges?.()&&!confirm('Sair sem salvar as orientações?'))return;captureProtectedDraft();current=b.dataset.tab;skipDraftCapture=true;render();if(b.id==='finance-donations-back')window.scrollTo({top:0,left:0,behavior:'auto'});if(current==='🌿 Axés orixás'){window.scrollTo({top:0,left:0,behavior:'instant'});requestAnimationFrame(()=>window.scrollTo({top:0,left:0,behavior:'instant'}));}if(current===sections[0]){const top=()=>{window.scrollTo({top:0,left:0,behavior:'instant'});if(document.scrollingElement)document.scrollingElement.scrollTop=0;};top();requestAnimationFrame(()=>{top();requestAnimationFrame(top);});}if(current==='🔮 Jogo de tarô cigano e Búzios')requestAnimationFrame(()=>document.getElementById('baralho-integrado')?.scrollIntoView({behavior:'smooth',block:'start'}))}});
+$('nav').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){if(pointAccessBusy||$('save-entry')?.dataset.saving==='true'||debtAttachmentReading){alert('Aguarde a gravação ou preparação dos anexos terminar.');return;}if($('cura-project')?.hasUnsavedProject?.()&&!confirm('Sair sem salvar as alterações do projeto?'))return;if($('caixa-dia')?.hasUnsavedChanges?.()&&!confirm('Sair sem salvar o lançamento?'))return;if($('fiscal-routing')?.hasUnsavedChanges?.()&&!confirm('Sair sem salvar as orientações?'))return;captureProtectedDraft();current=b.dataset.tab;skipDraftCapture=true;render();if(b.id==='finance-donations-back')window.scrollTo({top:0,left:0,behavior:'auto'});if(current==='🌿 Axés orixás'){window.scrollTo({top:0,left:0,behavior:'instant'});requestAnimationFrame(()=>window.scrollTo({top:0,left:0,behavior:'instant'}));}if(current===sections[0]){const top=()=>{window.scrollTo({top:0,left:0,behavior:'instant'});if(document.scrollingElement)document.scrollingElement.scrollTop=0;};top();requestAnimationFrame(()=>{top();requestAnimationFrame(top);});}if(current==='🔮 Jogo de tarô cigano e Búzios')requestAnimationFrame(()=>document.getElementById('baralho-integrado')?.scrollIntoView({behavior:'smooth',block:'start'}))}});
 $('view').addEventListener('click',e=>{const pointPdf=e.target.closest('[data-point-pdf]');if(pointPdf){void handlePointPdf(pointPdf);return;}const axeImage=e.target.closest('[data-axe-image]');if(axeImage){void attachAxeImage(axeImage);return;}const access=e.target.closest('[data-orixa-release]');if(access){void changeOrixaPointAccess(access);return;}if(pointAccessBusy)return;const fiscalButton=e.target.closest('[data-fiscal-saved-nf]');if(fiscalButton){handleFiscalSavedInvoice(fiscalButton);return;}const statusButton=e.target.closest('[data-agenda-row]');if(statusButton){const row=data['📆 Agenda diária'].find(r=>String(r.id)===statusButton.dataset.agendaRow);if(!row)return;const previous=row.realizada;row.realizada=statusButton.dataset.agendaValue;try{save();render();}catch(error){row.realizada=previous;alert('Não foi possível salvar: '+error.message);}return;}const edit=e.target.closest('[data-edit]');if(edit){const row=data[current].find(r=>String(r.id)===String(edit.dataset.edit));if(!row)return;$('entry').dataset.editId=row.id;delete $('entry').dataset.novaConsulta;if(current==='📋 Prontuário sessão de cura'){curaToggleCadastro($('entry'),false);$('f_data').required=false;}if(current==='📆 Agenda diária')delete $('f_medium').dataset.agendaAllChanged;for(const [k] of configs[current]){$('f_'+k).value=row[k]||'';if(k==='controleMateriais'&&current==='🏭 Produção própria'&&!row[k])$('f_'+k).value=row.movimentosProducao?.length?options.fiscalProductionMaterialMode[1]:options.fiscalProductionMaterialMode[0];if(k==='imagem')$('preview_'+k).innerHTML=row[k]?'<img src="'+esc(row[k])+'" alt="Ponto riscado do guardião">':'Nenhuma imagem selecionada';}if((current==='🌿 Axés'||current==='🌿 Axés orixás'||current==='📅 Axés da semana'||current==='📋 Trocas Arranca Toco')){drawAxeMaterials();}if(current==='🏢 Negócios – Empresas'){$('f_faturamento').value=workBRL(row.faturamento);$('f_faturamentoMes').value=row.faturamentoMes?workBRL(row.faturamentoMes):'';businessMonthDraft=JSON.parse(JSON.stringify(row.mesesPorAno||{}));businessPaidDraft=JSON.parse(JSON.stringify(row.valoresPagosPorAno||{}));businessMonthsCollapsed=false;drawBusinessMonths();}if(current==='📝 Trabalhos consulente'){workPaymentRows(Array.isArray(row.pagamentos)?row.pagamentos:[]);$('f_valorTrabalho').value=row.valorTrabalho?workBRL(row.valorTrabalho):'';}if(current==='📅 Sessões'){$('entry').querySelector('.attendance-panel').outerHTML=sessionAttendanceForm(row.presencas||[]);updateAttendanceTotals();}if(current==='👥 Médiuns'){categoryByMediumSummary(row.nome);}if(current==='📋 Prontuário sessão de cura'){debtAttachmentDraft=JSON.parse(JSON.stringify(row.anexos||[]));drawDebtAttachments();$('cura-access').querySelectorAll('.cura-member').forEach(cb=>cb.checked=(row.curaMembers||[]).includes(cb.value));}if(current==='📋 Prontuário das camarinhas'||current==='📢 Comunicados'||current==='🎓 Estudos'||current==='🕯️ Camarinhas'||current==='📋 Escala de axé para a mesa Exu'||current==='📍 Como chegar ao Templo Xangô'||current==='📁 Documentos Templo Xangô'){debtAttachmentDraft=JSON.parse(JSON.stringify(row.anexos||[]));drawDebtAttachments();}if(current==='📋 Inadimplências'||current==='📎 Formulário de cadastro de médiuns'){debtAttachmentDraft=JSON.parse(JSON.stringify(row.anexosDebitos||[]));drawDebtAttachments();}if(isFiscalSaleTab(current))$('entry').loadFiscalSaleRecord?.(row);syncScaleMediums();$('entry').dispatchEvent(new Event('input',{bubbles:true}));$('entry').querySelector('button[type=submit]').textContent='Salvar alterações';$('entry').scrollIntoView({behavior:'smooth',block:'start'});return}const b=e.target.closest('[data-delete]');if(!b)return;if(!confirm('Excluir este cadastro? A exclusão será sincronizada com os outros aparelhos.'))return;try{const next=JSON.parse(JSON.stringify(data)),recordId=String(b.dataset.delete);next._deleted=next._deleted||{};next._deleted[current]=next._deleted[current]||{};next._deleted[current][recordId]=new Date().toISOString();next[current]=next[current].filter(r=>String(r.id)!==recordId);localStorage.setItem(KEY,JSON.stringify(next));data=next;if(String($('entry')?.dataset.editId||'')===recordId){if(protectedForms.includes(current))localStorage.setItem(formDraftKey(current),'null');delete $('entry').dataset.editId;window.GESTAO_UNSAVED_FORM=false;skipDraftCapture=true;}render();window.dispatchEvent(new Event('gestao-exclusao'));}catch(error){alert('Não foi possível excluir: '+error.message)}});
 document.getElementById('export').onclick=()=>{const blob=new Blob([JSON.stringify({version:2,exportedAt:new Date().toISOString(),records:data},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='backup-gestao-umbanda-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 document.getElementById('import').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const o=JSON.parse(await f.text());if(o.version!==2||!o.records||typeof o.records!=='object'||Array.isArray(o.records)||!Object.values(o.records).some(Array.isArray))throw Error('Formato inválido');if(!confirm('Substituir os cadastros locais desta versão pelos do backup?'))return;data={...o.records,...Object.fromEntries(Object.keys(blank()).map(s=>[s,Array.isArray(o.records[s])?o.records[s]:[]]))};save();render();alert('Backup importado.')}catch(err){alert('Não foi possível importar: '+err.message)}finally{e.target.value=''}};
