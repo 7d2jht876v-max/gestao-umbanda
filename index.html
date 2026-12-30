@@ -2752,7 +2752,8 @@ function renderCaixaDia(){
  #caixa-dia h3{padding:9px 12px;color:white;border-radius:8px;font-size:16px;margin:16px 0 4px}
  #caixa-dia .cd-item{padding:10px 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere;font-size:15px}
  #caixa-dia .cd-item b{margin-left:auto}
- #caixa-dia .cd-item button,#caixa-dia [data-cancel]{background:#f6f1eb;color:#693d24;margin-top:5px}
+ #view #caixa-dia .cd-item button{background:#197345!important;color:#fff!important;-webkit-text-fill-color:#fff!important;margin-top:5px}
+ #caixa-dia [data-cancel]{background:#f6f1eb;color:#693d24;margin-top:5px}
  #caixa-dia .cd-ring{margin:14px auto;width:min(170px,90%);aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
  #caixa-dia .cd-ring span{background:white;border-radius:50%;width:65%;aspect-ratio:1;display:grid;place-items:center;font-weight:bold;font-size:13px}
  @media(max-width:640px){#caixa-dia .cd-grid{display:block}#caixa-dia .cd-box:last-child{grid-column:1/-1}}
@@ -2810,7 +2811,7 @@ function renderCaixaDia(){
    item.querySelector('span').textContent=r.descricao;
    list.append(item);
    if(locked())continue;
-   item.insertAdjacentHTML('beforeend','<button>Editar</button> <button style="color:#a2291d">Excluir</button>');
+   item.insertAdjacentHTML('beforeend','<button>Editar</button> <button>Excluir</button>');
    item.querySelector('button').onclick=()=>{
     if(dirty&&!confirm('Descartar o lançamento não salvo?'))return;
     editing=r;f.tipo.value=r.tipo;f.descricao.value=r.descricao;f.valor.value=(r.centavos/100).toFixed(2).replace('.',',');
