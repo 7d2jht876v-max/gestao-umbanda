@@ -2726,9 +2726,11 @@ let caixaDiaSelecionado='';
 function renderCaixaDia(){
  const tab=caixaDiaTab,now=new Date(),today=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
  const day=caixaDiaSelecionado||today, money=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
- const rows=(data[tab]||[]).filter(r=>r.dia===day&&!r.excluido).reverse();
- const total=tipo=>rows.reduce((s,r)=>s+(r.tipo===tipo?r.centavos:0),0);
- const entrada=total('Entrada'),saida=total('Saída');
+ const historico=(data[tab]||[]).filter(r=>!r.excluido&&r.dia&&r.dia<=day);
+ const rows=historico.filter(r=>r.dia===day).reverse();
+ const total=(lista,tipo)=>lista.reduce((s,r)=>s+(r.tipo===tipo?r.centavos:0),0);
+ const entradasAcum=total(historico,'Entrada'),saidasAcum=total(historico,'Saída');
+ const entrada=total(rows,'Entrada'),saida=total(rows,'Saída');
  const root=document.createElement('div');
  root.className='card';root.id='caixa-dia';
  $('view').replaceChildren(root);
@@ -2760,12 +2762,12 @@ function renderCaixaDia(){
  </style>
  <h2>Caixa diário</h2>
  <div class="cd-line"><button aria-label="Dia anterior" data-step="-1">‹</button><input type="date" required aria-label="Dia do caixa" value="${day}"><button aria-label="Próximo dia" data-step="1">›</button><button data-today>Hoje</button></div>
- <div class="cd-totals">${[['Entradas',entrada],['Saídas',saida],['Saldo do dia',entrada-saida]].map(([k,v])=>'<div class="cd-box">'+k+'<strong>'+money(v)+'</strong></div>').join('')}</div>
+ <div class="cd-totals">${[['Entradas acumuladas',entradasAcum],['Saídas acumuladas',saidasAcum],['Saldo acumulado',entradasAcum-saidasAcum]].map(([k,v])=>'<div class="cd-box">'+k+'<strong>'+money(v)+'</strong></div>').join('')}</div>
  <form><label>Movimento<select name="tipo"><option>Entrada</option><option>Saída</option></select></label>
  <label>Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00" maxlength="16" required></label>
  <label class="cd-wide">Descrição<input name="descricao" maxlength="100" placeholder="Ex. Venda de velas ou conta de luz" required></label>
  <div class="cd-line cd-wide"><button type="submit">Salvar lançamento</button><button type="button" data-cancel hidden>Cancelar</button></div></form>
- <div role="status" aria-live="polite"></div><div class="cd-grid"><div data-lists></div><div data-chart><h3 style="background:#72452e">Saídas por descrição</h3></div></div>`;
+ <div role="status" aria-live="polite"></div><div class="cd-grid"><div data-lists><h3 style="background:#17548c">Saldo do dia · ${money(entrada-saida)}</h3></div><div data-chart><h3 style="background:#72452e">Saídas do dia por descrição</h3></div></div>`;
  const q=s=>root.querySelector(s),form=q('form'),f=form.elements,picker=q('[type=date]'),status=q('[role=status]');
  const locked=()=>document.documentElement.hasAttribute('data-gestao-read-only');
  let dirty=false,editing=null;
@@ -2802,7 +2804,7 @@ function renderCaixaDia(){
  const groups=new Map();
  for(const tipo of ['Entrada','Saída']){
   const list=q('[data-lists]'),items=rows.filter(r=>r.tipo===tipo);
-  list.insertAdjacentHTML('beforeend','<h3 style="background:'+(tipo==='Entrada'?'#197345':'#b63724')+'">'+tipo+'s</h3>');
+  list.insertAdjacentHTML('beforeend','<h3 style="background:'+(tipo==='Entrada'?'#197345':'#b63724')+'">'+tipo+'s do dia · '+money(tipo==='Entrada'?entrada:saida)+'</h3>');
   if(!items.length)list.append('Nenhuma '+tipo.toLowerCase()+' neste dia.');
   for(const r of items){
    if(tipo==='Saída')groups.set(r.descricao,(groups.get(r.descricao)||0)+r.centavos);
