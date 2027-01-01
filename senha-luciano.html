@@ -1,0 +1,51 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Senha do Luciano • Templo Xangô</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f7f4ed;color:#39291e;font:17px/1.4 system-ui}main{max-width:450px;margin:5vh auto;padding:24px;background:white;border-top:6px solid #774122;border-radius:14px}small{color:#784323;font-weight:650}h1{font-size:25px;margin:8px 0}input,button{display:block;padding:13px;border:1px solid #968579;border-radius:10px;width:100%;font:inherit;margin:6px 0 15px}label{font-weight:600}button{background:#6b391f;color:white;font-weight:bold}button:disabled{opacity:.6}p{font-size:16px}#msg{font-weight:600;color:#842610}</style>
+<main><small>TEMPLO XANGÔ · ADM</small><h1>Nova senha do Luciano</h1>
+<p role="status" id="msg">Verificando seu acesso…</p>
+<form id="change" hidden method="post" autocomplete="off">
+<div id="admin" hidden><p>Confirme sua identidade com os dados do ADM. Não use o login do Luciano.</p>
+<label>Seu e-mail de ADM<input id="email" type="email" autocapitalize="none" autocomplete="off" placeholder="Seu e-mail de administrador"></label>
+<label>Sua senha de ADM<input id="own" type="password" autocomplete="off"></label></div>
+<label>Nova senha do Luciano<input id="first" type="password" autocomplete="new-password" placeholder="Mínimo de 12 caracteres" required minlength="12"></label>
+<label>Confirme a nova senha<input id="again" type="password" autocomplete="new-password" required minlength="12"></label>
+<button id="save">Salvar nova senha</button></form></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="./supabase-config.js"></script>
+<script>
+const el=id=>document.getElementById(id),form=el('change'),msg=el('msg'),save=el('save'),admin=el('admin'),own=el('own'),email=el('email'),first=el('first'),again=el('again');
+const owner='dcad0773-0858-42a1-8f2c-cd8409044f4a';
+function needLogin(v){admin.hidden=!v;email.required=own.required=v;email.disabled=own.disabled=!v}
+async function init(){
+ const cfg=window.GESTAO_UMBANDA_SUPABASE;
+ const app=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{detectSessionInUrl:false}});
+ const session=await app.auth.getSession();
+ needLogin(session.data?.session?.user?.id!==owner);
+ msg.textContent='';
+ form.onsubmit=async e=>{
+ e.preventDefault();if(save.disabled)return;
+ const fail=t=>{msg.textContent=t;msg.scrollIntoView({block:'nearest'})};
+ if(first.value!==again.value)return fail('As duas senhas do Luciano precisam ser iguais.');
+ if(first.value.trim().length<12||new TextEncoder().encode(first.value).length>72)return fail('Use pelo menos 12 caracteres e no máximo 72 bytes.');
+ if(!admin.hidden&&own.value===first.value)return fail('Escolha uma senha diferente da sua.');
+ save.disabled=true;msg.textContent='Verificando acesso…';
+ try{
+ let client=app;
+ if(!admin.hidden){
+ const addr=email.value.trim().toLowerCase();
+ if(addr.split('@')[0]==='kossmann.luciano')return fail('O iPhone preencheu o e-mail do Luciano. Use o seu e-mail de ADM.');
+ client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{storageKey:'loja-adm-transitorio',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const auth=await client.auth.signInWithPassword({email:addr,password:own.value});
+ own.value='';
+ if(auth.error)return fail(auth.error.status===429?'Muitas tentativas. Aguarde antes de tentar novamente.':'Confira seu e-mail e sua senha de ADM.');
+ if(auth.data.user.id!==owner)return fail('Somente o ADM titular pode alterar esta senha.');
+ }
+ msg.textContent='Salvando…';
+ const {data,error}=await client.functions.invoke('senha-loja-luciano',{body:{password:first.value}});
+ if(error){const detail=await error.context?.json?.().catch(()=>null);if([401,403].includes(error.context?.status))needLogin(true);return fail(detail?.message||'Não foi possível confirmar a alteração. Verifique sua sessão de ADM.')}
+ if(data?.message!=='Senha do Luciano alterada.')return fail('Alteração não confirmada.');
+ form.reset();form.hidden=true;msg.style.color='#126241';msg.textContent=data.message;
+ }catch{fail('Falha de conexão. Alteração não confirmada.')}finally{save.disabled=false;own.value=''}
+ };
+ form.hidden=false;
+}
+init().catch(()=>{msg.textContent='Não foi possível conectar. Reabra a página.'});
+</script></html>
