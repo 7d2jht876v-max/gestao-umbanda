@@ -6001,6 +6001,39 @@ const pendingSync=!desktopAdmin&&!!localStorage.getItem(localKey+'-auto-sync-pen
 setAccess(true);msg(localNotebookSync?'Conectado: '+user.email+' • Administrador. Use Sincronizar para atualizar o iPhone e o notebook.':'Conectado: '+user.email+' • Dados carregados. Alterações são enviadas automaticamente à nuvem.');
 document.getElementById('cloud-admin-bottom')?.remove();
 controls.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="medium-publish">Publicar dados individuais dos médiuns</button><button id="medium-provision">Cadastrar acessos com senha padrão</button><button id="cloud-device-sync">☁️ Sincronizar com a nuvem</button><button id="cloud-out" style="background:#666">Sair</button></div>';
+
+if(user.id==='dcad0773-0858-42a1-8f2c-cd8409044f4a'){
+ const launch=document.createElement('button');
+ launch.type='button';launch.textContent='Senha da loja do Luciano';
+ root.querySelector('#cloud-out').before(launch);
+ launch.onclick=()=>{
+ if(document.getElementById('senha-loja-dialog'))return;
+ const box=document.createElement('dialog');
+ box.id='senha-loja-dialog';
+ box.style.cssText='width:min(92vw,410px);box-sizing:border-box;border:1px solid #815338;border-radius:18px;padding:22px;background:white;color:#402a1a';
+ box.innerHTML='<form method="dialog"><strong>Loja do Luciano · Nova senha</strong><p>Esta troca vale para a conta do Luciano no Gestão Umbanda. Sua senha de ADM permanece igual.</p><label>Nova senha do Luciano<input type="password" autocomplete="new-password" required minlength="12" maxlength="72"></label><small>Use pelo menos 12 caracteres.</small><label>Confirme a nova senha<input type="password" autocomplete="new-password" required minlength="12" maxlength="72"></label><p role="status"></p><button type="submit">Salvar nova senha</button> <button type="button" style="background:#595959">Cancelar</button></form>';
+ document.body.append(box);
+ const form=box.querySelector('form'),[p,c]=box.querySelectorAll('input'),[save,cancel]=box.querySelectorAll('button'),info=box.querySelector('[role=status]');
+ box.onclose=()=>{form.reset();box.remove();};
+ cancel.onclick=()=>box.close();
+ box.oncancel=e=>{if(cancel.disabled)e.preventDefault();};
+ form.onsubmit=async e=>{
+ e.preventDefault();if(save.disabled)return;
+ if(p.value!==c.value){info.textContent='As senhas não coincidem.';return;}
+ if(p.value.trim().length<12||new TextEncoder().encode(p.value).length>72){info.textContent='Use ao menos 12 caracteres e até 72 bytes.';return;}
+ save.disabled=cancel.disabled=p.disabled=c.disabled=true;info.textContent='Salvando…';
+ try{
+ const {data,error}=await client.functions.invoke('senha-loja-luciano',{body:{password:p.value}});
+ if(error){const detail=await error.context?.json?.().catch(()=>null);throw Error(detail?.message||'Não foi possível confirmar. Entre novamente como ADM.');}
+ if(data?.message!=='Senha do Luciano alterada.')throw Error('Alteração não confirmada.');
+ form.reset();info.textContent=data.message;save.hidden=p.hidden=c.hidden=true;cancel.textContent='Fechar';
+ }catch(err){info.textContent=err.message;save.disabled=p.disabled=c.disabled=false;}
+ finally{cancel.disabled=false;}
+ };
+ box.showModal();
+ };
+ if(new URLSearchParams(location.search).get('senha-loja')==='1'&&!window.lojaSenhaAberta){window.lojaSenhaAberta=true;launch.click();}
+}
 root.querySelector('#cloud-out').onclick=logout;
 root.querySelector('#cloud-device-sync').onclick=()=>void synchronizeDevices(true,true);
 document.getElementById('medium-publish').onclick=()=>void publishMediumData(false);
