@@ -340,7 +340,7 @@ window.GESTAO_RENDER_TEMPLE_DATES=function(target,inauguration,now=new Date()){
 const localStorage=await window.GESTAO_STORAGE_READY;
 
 'use strict';
-const KEY='gestao-umbanda-fiscal-session';const [fiscalRoutingTab,caixaDiaTab]=['🧾 Por onde receber ou emitir NF','💵 Caixa diário'];const fiscalTabs=new Set(["🛒 Venda Matriz","🛒 Venda São Jorge","🛒 Venda NF","🏪 Venda Filial","📦 Inventário inicial","📦 Inventário São Jorge","🧾 Entradas fiscais","🏭 Produção própria","🧪 Matérias-primas","📋 Fórmulas de produção","📋 Trabalhos Templo",fiscalRoutingTab,caixaDiaTab]);let fiscalVersion=null,fiscalBusy=false,fiscalClient=null,fiscalBaseline={};
+const KEY='gestao-umbanda-fiscal-session';const fiscalRoutingTab='🧾 Por onde receber ou emitir NF';const fiscalTabs=new Set(["🛒 Venda Matriz","🛒 Venda São Jorge","🛒 Venda NF","🏪 Venda Filial","📦 Inventário inicial","📦 Inventário São Jorge","🧾 Entradas fiscais","🏭 Produção própria","🧪 Matérias-primas","📋 Fórmulas de produção","📋 Trabalhos Templo",fiscalRoutingTab]);let fiscalVersion=null,fiscalBusy=false,fiscalClient=null,fiscalBaseline={};
 const fiscalCanonical=v=>Array.isArray(v)?'['+v.map(fiscalCanonical).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+fiscalCanonical(v[k])).join(',')+'}':JSON.stringify(v);
 const muralEventKey='📷 Mural de eventos',muralHeaderId='mural-cabecalho';
 let muralOpened='';
@@ -905,7 +905,7 @@ function fiscalProductionItems(text){
 configs['📦 Inventário inicial']=[['nome','Produto'],['quantidade','Quantidade','number'],['custo','Custo unitário'],['venda','Venda unitária']];
 configs['📦 Inventário São Jorge']=configs['📦 Inventário inicial'].map(field=>[...field]);
 configs['📋 Trabalhos Templo']=[['nome','Nome do consulente'],['data','Data do trabalho','date'],['telefone','Telefone / WhatsApp','tel'],['responsavel','Responsável pelo trabalho'],['trabalho','Trabalho realizado','textarea'],['observacoes','Observações','textarea']];
-configs[fiscalRoutingTab]=[];configs[caixaDiaTab]=[];
+configs[fiscalRoutingTab]=[];
 const sections=Object.keys(configs).filter(s=>s!=='📋 Inadimplências'&&s!==curaProjectKey);const financeTab=sections.indexOf('💰 Financeiro');sections.splice(financeTab>=0?financeTab+1:1,0,'📋 Inadimplências');
 const weeklyAxeTabIndex=sections.indexOf('📅 Axés da semana');if(weeklyAxeTabIndex>=0){const weeklyAxeTab=sections.splice(weeklyAxeTabIndex,1)[0];sections.splice(sections.indexOf('🌿 Axés orixás')+1,0,weeklyAxeTab);}
 const gameTabIndex=sections.indexOf('🔮 Jogo de tarô cigano e Búzios');
@@ -1813,124 +1813,6 @@ function renderFiscalRouting(){
  };
  root.hasUnsavedChanges=()=>dirty;
 }
-let caixaDiaSelecionado='';
-function renderCaixaDia(){
- const tab=caixaDiaTab,now=new Date(),today=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
- const day=caixaDiaSelecionado||today, money=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
- const historico=(data[tab]||[]).filter(r=>!r.excluido&&r.dia&&r.dia<=day);
- const rows=historico.filter(r=>r.dia===day).reverse();
- const total=(lista,tipo)=>lista.reduce((s,r)=>s+(r.tipo===tipo?r.centavos:0),0);
- const entradasAcum=total(historico,'Entrada'),saidasAcum=total(historico,'Saída');
- const entrada=total(rows,'Entrada'),saida=total(rows,'Saída');
- const saldoCentavos=entradasAcum-saidasAcum;
- const root=document.createElement('div');
- root.className='card';root.id='caixa-dia';
- $('view').replaceChildren(root);
- root.innerHTML=`<style>
- #caixa-dia{background:white;color:#201a16;padding:clamp(10px,3vw,22px);max-width:980px;margin:auto}
- #caixa-dia *{box-sizing:border-box;min-width:0}
- #caixa-dia h2{margin:0 0 14px;color:#72452e}
- #caixa-dia .cd-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
- #caixa-dia button{width:auto;min-height:40px;padding:8px 11px;margin:0;border:0;background:#72452e;color:white;font-size:15px;border-radius:9px}
- #caixa-dia input,#caixa-dia select{display:block;width:100%;background:white;color:#171717;border:1px solid #a79b92;padding:9px;border-radius:8px;font-size:16px;height:44px;margin:4px 0}
- #caixa-dia input[type=date]{flex:1;width:120px;max-width:210px}
- #caixa-dia .cd-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:8px;margin:14px 0}
- #caixa-dia .cd-box{padding:10px;border-radius:9px;font-size:14px;background:#e6f6ec;color:#146338}
- #caixa-dia .cd-box:nth-child(2){background:#fff0ec;color:#aa301f}
- #caixa-dia .cd-box.cd-saldo{background:${saldoCentavos<0?'#b91c1c':saldoCentavos>0?'#187344':'#17548c'}!important;color:#fff!important}
- #caixa-dia .cd-saldo,#caixa-dia .cd-saldo strong{color:#fff!important;-webkit-text-fill-color:#fff!important}
- #caixa-dia .cd-box strong{display:block;font-size:18px;overflow-wrap:anywhere;margin-top:4px;color:inherit}
- #caixa-dia form{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#faf6ef;padding:12px;border-radius:12px;margin:0}
- #caixa-dia label{font-size:14px;color:#382519;margin:0}
- #caixa-dia .cd-wide{grid-column:1/-1}
- #caixa-dia .cd-grid{display:grid;grid-template-columns:3fr 2fr;gap:16px}
- #caixa-dia h3{padding:9px 12px;color:white;border-radius:8px;font-size:16px;margin:16px 0 4px}
- #caixa-dia .cd-item{padding:10px 0;border-bottom:1px solid #ddd;overflow-wrap:anywhere;font-size:15px}
- #caixa-dia .cd-item b{margin-left:auto}
- #view #caixa-dia .cd-item button{background:#197345!important;color:#fff!important;-webkit-text-fill-color:#fff!important;margin-top:5px}
- #caixa-dia [data-cancel]{background:#f6f1eb;color:#693d24;margin-top:5px}
- #caixa-dia .cd-ring{margin:14px auto;width:min(170px,90%);aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
- #caixa-dia .cd-ring span{background:white;border-radius:50%;width:65%;aspect-ratio:1;display:grid;place-items:center;font-weight:bold;font-size:13px}
- @media(max-width:640px){#caixa-dia .cd-grid{display:block}#caixa-dia .cd-box:last-child{grid-column:1/-1}}
- </style>
- <h2>Caixa diário</h2>
- <div class="cd-line"><button aria-label="Dia anterior" data-step="-1">‹</button><input type="date" required aria-label="Dia do caixa" value="${day}"><button aria-label="Próximo dia" data-step="1">›</button><button data-today>Hoje</button></div>
- <div class="cd-totals">${[['Entradas acumuladas',entradasAcum],['Saídas acumuladas',saidasAcum],['Saldo acumulado',saldoCentavos]].map(([k,v])=>'<div class="cd-box'+(k==='Saldo acumulado'?' cd-saldo':'')+'">'+k+'<strong>'+money(v)+'</strong></div>').join('')}</div>
- <form><label>Movimento<select name="tipo"><option>Entrada</option><option>Saída</option></select></label>
- <label>Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00" maxlength="16" required></label>
- <label class="cd-wide">Descrição<input name="descricao" maxlength="100" placeholder="Ex. Venda de velas ou conta de luz" required></label>
- <div class="cd-line cd-wide"><button type="submit">Salvar lançamento</button><button type="button" data-cancel hidden>Cancelar</button></div></form>
- <div role="status" aria-live="polite"></div><div class="cd-grid"><div data-lists><h3 style="background:#17548c">Saldo do dia · ${money(entrada-saida)}</h3></div><div data-chart><h3 style="background:#72452e">Saídas do dia por descrição</h3></div></div>`;
- const q=s=>root.querySelector(s),form=q('form'),f=form.elements,picker=q('[type=date]'),status=q('[role=status]');
- const locked=()=>document.documentElement.hasAttribute('data-gestao-read-only');
- let dirty=false,editing=null;
- root.hasUnsavedChanges=()=>dirty;
- form.hidden=locked();if(form.hidden)form.style.display='none';
- form.oninput=()=>{dirty=window.GESTAO_UNSAVED_FORM=true;q('[data-cancel]').hidden=false};
- function go(date){
-  if(!date||pointAccessBusy||dirty&&!confirm('Descartar o lançamento não salvo?')){picker.value=day;return}
-  caixaDiaSelecionado=date;window.GESTAO_UNSAVED_FORM=false;renderCaixaDia();
- }
- picker.onchange=()=>go(picker.value);
- q('[data-today]').onclick=()=>go(today);
- root.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{picker.value=day;picker.stepUp(Number(b.dataset.step));go(picker.value)});
- q('[data-cancel]').onclick=()=>{dirty=false;go(day)};
- async function commit(row){
-  if(locked()||pointAccessBusy||current!==tab)return;
-  const before=data[tab]||[];
-  if(editing&&before.find(x=>x.id===editing.id)!==editing){status.textContent='O lançamento mudou. Abra o caixa novamente.';return}
-  pointAccessBusy=true;root.inert=true;status.textContent='Salvando…';
-  data[tab]=before.filter(x=>x.id!==row.id).concat(row);
-  try{await save();await verifySavedRow(tab,row)}
-  catch(e){data[tab]=before;status.textContent='Gravação não confirmada. Confira a sincronização antes de repetir.';return}
-  finally{pointAccessBusy=false;root.inert=false}
-  dirty=false;go(day);$('caixa-dia').querySelector('[role=status]').textContent=row.excluido?'Lançamento excluído.':'Lançamento salvo.';
- }
- form.onsubmit=e=>{
-  e.preventDefault();
-  const value=f.valor.value.trim(),descricao=f.descricao.value.trim();
-  if(!descricao||! /^(?:\d{1,9}(?:[.,]\d{1,2})?|\d{1,3}(?:\.\d{3}){1,2}(?:,\d{1,2})?)$/.test(value)){status.textContent='Informe a descrição e um valor como 1.250,50.';return}
-  const centavos=Math.round(Number((/\.\d{3}/.test(value)?value.replaceAll('.',''):value).replace(',','.'))*100);
-  if(!centavos){status.textContent='O valor deve ser maior que zero.';return}
-  commit({id:editing?.id||crypto.randomUUID(),dia:day,tipo:f.tipo.value,descricao,centavos,updatedAt:new Date().toISOString()});
- };
- const groups=new Map();
- for(const tipo of ['Entrada','Saída']){
-  const list=q('[data-lists]'),items=rows.filter(r=>r.tipo===tipo);
-  list.insertAdjacentHTML('beforeend','<h3 style="background:'+(tipo==='Entrada'?'#197345':'#b63724')+'">'+tipo+'s do dia · '+money(tipo==='Entrada'?entrada:saida)+'</h3>');
-  if(!items.length)list.append('Nenhuma '+tipo.toLowerCase()+' neste dia.');
-  for(const r of items){
-   if(tipo==='Saída')groups.set(r.descricao,(groups.get(r.descricao)||0)+r.centavos);
-   const item=document.createElement('div');item.className='cd-item';
-   item.innerHTML='<div class="cd-line"><span></span><b>'+money(r.centavos)+'</b></div>';
-   item.querySelector('span').textContent=r.descricao;
-   list.append(item);
-   if(locked())continue;
-   item.insertAdjacentHTML('beforeend','<button>Editar</button> <button>Excluir</button>');
-   item.querySelector('button').onclick=()=>{
-    if(dirty&&!confirm('Descartar o lançamento não salvo?'))return;
-    editing=r;f.tipo.value=r.tipo;f.descricao.value=r.descricao;f.valor.value=(r.centavos/100).toFixed(2).replace('.',',');
-    q('[type=submit]').textContent='Salvar alterações';q('[data-cancel]').hidden=false;form.oninput();f.valor.focus();
-   };
-   item.lastElementChild.onclick=()=>{
-    if(dirty){status.textContent='Salve ou cancele a edição antes de excluir.';form.scrollIntoView();return}
-    if(confirm('Excluir '+r.descricao+' de '+money(r.centavos)+'?'))commit({...r,excluido:true,updatedAt:new Date().toISOString()});
-   };
-  }
- }
- const chart=q('[data-chart]');
- if(!saida){chart.append('O gráfico aparece ao registrar uma saída.');return}
- const ring=document.createElement('div');ring.className='cd-ring';ring.innerHTML='<span>'+money(saida)+'</span>';chart.append(ring);
- let sum=0;const stops=[];
- for(const [name,n] of [...groups].sort((a,b)=>b[1]-a[1])){
-  const color='hsl('+Math.round((210+137.5*stops.length)%360)+' 72% 46%)',start=sum;sum+=n;
-  stops.push(color+' '+start/saida*100+'% '+sum/saida*100+'%');
-  const line=document.createElement('div');line.className='cd-item cd-line';line.style.borderLeft='6px solid '+color;line.style.paddingLeft='8px';
-  line.append(name);const b=document.createElement('b');b.textContent=(n/saida).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:1});line.append(b);chart.append(line);
- }
- ring.style.background='conic-gradient('+stops.join(',')+')';
-}
-
 function render(){
 if(current!=='📋 Prontuário sessão de cura')curaContinueNew=false;
 if(!skipDraftCapture)captureProtectedDraft();skipDraftCapture=false;
@@ -1941,7 +1823,7 @@ document.documentElement.classList.toggle('gestao-dashboard-home',home);
 const available=sections.filter(s=>fiscalTabs.has(s)&&s!=='🏪 Venda Filial');
 const groups=[
 ['Administração',/Médiuns|Ingresso de novos médiuns|cadastro de médiuns|Financeiro|Inadimplências|Agenda diária|Sessões|Tarefas|Compras|Comunicados|Aniversariantes|Datas comemorativas|Mural de eventos/],
-['Vendas e NF',/^(?:📦 Inventário inicial|📦 Inventário São Jorge|📦 Produtos fiscais|🧾 Entradas fiscais|🛒 Venda Matriz|🛒 Venda São Jorge|🛒 Venda NF|🏪 Venda Filial|🧪 Matérias-primas|📋 Fórmulas de produção|🏭 Produção própria|📋 Trabalhos Templo|🧾 Por onde receber ou emitir NF|💵 Caixa diário)$/],
+['Vendas e NF',/^(?:📦 Inventário inicial|📦 Inventário São Jorge|📦 Produtos fiscais|🧾 Entradas fiscais|🛒 Venda Matriz|🛒 Venda São Jorge|🛒 Venda NF|🏪 Venda Filial|🧪 Matérias-primas|📋 Fórmulas de produção|🏭 Produção própria|📋 Trabalhos Templo|🧾 Por onde receber ou emitir NF)$/],
 ['Estudos e fundamentos',/Código de ética|História do templo|Perguntas e respostas|Anexar texto|Anexar foto ou arquivo|Umbanda\?|Filosofia|Cor das velas|Características dos Orixás|Estudos|história do atabaque|Como jogar cartas|Ambientes energéticos|Defesa psíquica|Biblioteca|Linhas de Trabalho Templo Xangô/],
 ['Atividades espirituais',/Axés da semana|Palestras|Prontuário sessão de cura/],
 ['Guardiões',/^(?:🌿 Axés$|.*Escala de axé para a mesa Exu|.*Pontos riscados dos guardiões|.*Como cortar papel)$/],
@@ -1950,8 +1832,8 @@ const groups=[
 const xangoIcon='<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><path d="M28 8h8v50h-8z" fill="#e9b94e" stroke="#442616" stroke-width="2"/><path d="M30 14C19 5 7 9 4 25c8-5 17-4 26 3zM34 14C45 5 57 9 60 25c-8-5-17-4-26 3z" fill="#d9d9d9" stroke="#442616" stroke-width="2"/><path d="M28 31h8v5h-8z" fill="#b52625"/></svg>';
 const tile=s=>'<button type="button" data-tab="'+esc(s)+'" aria-current="'+(s===current)+'"><span class="dash-icon" aria-hidden="true">'+(s==='🌟 Orixás Templo Xangô'?xangoIcon:esc(sectionLabel(s).split(' ')[0]))+'</span><span>'+esc(sectionLabel(s).split(' ').slice(1).join(' '))+'</span></button>';
 const remaining=new Set(available.filter(s=>s!=='📦 Produtos fiscais'));
-nav.innerHTML=home?'<div class="dash-intro"><h2>Painel fiscal</h2><p>Escolha uma pasta para trabalhar.</p></div>'+groups.map(([name,pattern])=>{const items=[...remaining].filter(s=>pattern.test(s));if(name==='Vendas e NF'){const fiscalOrder=['🛒 Venda NF','📋 Trabalhos Templo','🛒 Venda Matriz','🛒 Venda São Jorge','🏪 Venda Filial','📦 Inventário inicial','📦 Inventário São Jorge','🏭 Produção própria','📦 Produtos fiscais','🧪 Matérias-primas','📋 Fórmulas de produção','🧾 Entradas fiscais',fiscalRoutingTab,caixaDiaTab];items.sort((a,b)=>fiscalOrder.indexOf(a)-fiscalOrder.indexOf(b));}if(name==='Administração'){const ingresso=items.indexOf('📋 Ingresso de novos médiuns');if(ingresso>=0&&items.includes('👥 Médiuns')){const moved=items.splice(ingresso,1)[0];items.splice(items.indexOf('👥 Médiuns')+1,0,moved);}}items.forEach(s=>remaining.delete(s));return items.length?'<div class="dash-group"><h3>'+esc(name)+'</h3><div class="dash-grid">'+items.map(tile).join('')+'</div></div>':'';}).join(''):'<button class="dash-return" type="button" data-tab="'+esc(sections[0])+'">🏠 Voltar ao painel inicial</button><span class="dash-current">'+esc(sectionLabel(current))+'</span>'+(current==='🤲 Doações'?'<button class="dash-return" id="finance-donations-back" type="button" data-tab="💰 Financeiro">↩ Voltar ao Financeiro</button>':'');
-if(home){$('view').replaceChildren();$('view').hidden=true;return;}if(!fiscalTabs.has(current)){current=sections[0];render();return;}$('view').hidden=false;if(current===caixaDiaTab)return renderCaixaDia();if(current===fiscalRoutingTab)return renderFiscalRouting();if(current==='🛒 Venda Matriz'||current==='🏪 Venda Filial'){const s=document.createElement('button');s.type='button';s.dataset.tab=current==='🛒 Venda Matriz'?'🏪 Venda Filial':'🛒 Venda Matriz';s.textContent=current==='🛒 Venda Matriz'?'Vendas Filial (histórico)':'Vendas Xangô';nav.append(s);}const existingGameHost=document.getElementById('baralho-integrado');
+nav.innerHTML=home?'<div class="dash-intro"><h2>Painel fiscal</h2><p>Escolha uma pasta para trabalhar.</p></div>'+groups.map(([name,pattern])=>{const items=[...remaining].filter(s=>pattern.test(s));if(name==='Vendas e NF'){const fiscalOrder=['🛒 Venda NF','📋 Trabalhos Templo','🛒 Venda Matriz','🛒 Venda São Jorge','🏪 Venda Filial','📦 Inventário inicial','📦 Inventário São Jorge','🏭 Produção própria','📦 Produtos fiscais','🧪 Matérias-primas','📋 Fórmulas de produção','🧾 Entradas fiscais',fiscalRoutingTab];items.sort((a,b)=>fiscalOrder.indexOf(a)-fiscalOrder.indexOf(b));}if(name==='Administração'){const ingresso=items.indexOf('📋 Ingresso de novos médiuns');if(ingresso>=0&&items.includes('👥 Médiuns')){const moved=items.splice(ingresso,1)[0];items.splice(items.indexOf('👥 Médiuns')+1,0,moved);}}items.forEach(s=>remaining.delete(s));return items.length?'<div class="dash-group"><h3>'+esc(name)+'</h3><div class="dash-grid">'+items.map(tile).join('')+'</div></div>':'';}).join(''):'<button class="dash-return" type="button" data-tab="'+esc(sections[0])+'">🏠 Voltar ao painel inicial</button><span class="dash-current">'+esc(sectionLabel(current))+'</span>'+(current==='🤲 Doações'?'<button class="dash-return" id="finance-donations-back" type="button" data-tab="💰 Financeiro">↩ Voltar ao Financeiro</button>':'');
+if(home){$('view').replaceChildren();$('view').hidden=true;return;}if(!fiscalTabs.has(current)){current=sections[0];render();return;}$('view').hidden=false;if(current===fiscalRoutingTab)return renderFiscalRouting();if(current==='🛒 Venda Matriz'||current==='🏪 Venda Filial'){const s=document.createElement('button');s.type='button';s.dataset.tab=current==='🛒 Venda Matriz'?'🏪 Venda Filial':'🛒 Venda Matriz';s.textContent=current==='🛒 Venda Matriz'?'Vendas Filial (histórico)':'Vendas Xangô';nav.append(s);}const existingGameHost=document.getElementById('baralho-integrado');
 if(existingGameHost)existingGameHost.hidden=current!=='🔮 Jogo de tarô cigano e Búzios';
 document.getElementById('ficha-radiestesia').hidden=current!=='📋 Prontuário consulente radiestesia';
 if(current==='📋 Prontuário consulente radiestesia'){$('view').replaceChildren();document.getElementById('ficha-radiestesia').scrollIntoView({behavior:'smooth',block:'start'});return;}
